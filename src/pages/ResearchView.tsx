@@ -93,7 +93,7 @@ export const ResearchView: React.FC = () => {
               </div>
               <span className="text-slate-600 hidden sm:inline">·</span>
               <span className="text-xs font-mono font-semibold text-cyan-400 uppercase tracking-widest">
-                Scientific Working Paper · DPS R.K. Puram
+                Scientific Working Paper · PM Shri Jawahar Navodaya Vidyalaya
               </span>
             </div>
 
@@ -168,10 +168,10 @@ export const ResearchView: React.FC = () => {
           {/* Lead Investigators Attribution Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
             <div>
-              <strong className="text-white">Principal Student Investigator:</strong> Affan Adil · Class 11, Delhi Public School, R.K. Puram
+              <strong className="text-white">Student Lead Investigator:</strong> Affan Adil · Class 11, PM Shri Jawahar Navodaya Vidyalaya
             </div>
             <div>
-              <strong className="text-white">Faculty Mentor:</strong> Sandip Dutta · Head of Applied Sciences, DPS
+              <strong className="text-white">Head of the Institute:</strong> Sandip Dutta · Principal, PM Shri Jawahar Navodaya Vidyalaya
             </div>
           </div>
         </div>
@@ -707,7 +707,7 @@ export const ResearchView: React.FC = () => {
               Environmental Stress Limits & Boundary Conditions
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Supervised under Sandip Dutta: Clear physical disclosures of what SEEPORA does and does not measure.
+              Supervised under Principal Sandip Dutta: Clear physical disclosures of what SEEPORA does and does not measure.
             </p>
           </div>
 
@@ -790,7 +790,7 @@ export const ResearchView: React.FC = () => {
               Prepared for the Seva First Innovation Challenge 2026
             </h3>
             <p className="text-xs text-slate-300">
-              Department of Science & Innovation, Delhi Public School, R.K. Puram. Advised by Sandip Dutta.
+              PM Shri Jawahar Navodaya Vidyalaya. Guided by Principal Sandip Dutta.
             </p>
           </div>
           <button

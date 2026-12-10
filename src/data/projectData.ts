@@ -11,17 +11,17 @@ export const PROJECT_METADATA = {
   author: {
     name: 'Affan Adil',
     role: 'Student Innovator & Project Lead',
-    school: 'Delhi Public School, R.K. Puram',
+    school: 'PM Shri Jawahar Navodaya Vidyalaya',
     grade: 'Class 11, Science & Engineering Stream',
-    location: 'New Delhi, India',
+    location: 'India',
     quote:
       'In our school, the main riser pipe feeding the drinking water coolers and washrooms runs along the outer brick corridor wall. One semester, a joint hairline crack went unnoticed behind a concrete pillar for weeks. We only realized it when the corridor floor became dangerously slick with green algae, the wall paint bubbled with mould, and the second-floor water cooler ran dry during peak recess. Thousands of liters of purified drinking water were wasted into the ground. Traditional acoustic leak detectors cost lakhs of rupees that our school cannot afford, and plastic pipes muffle sound anyway. That inspired me to build SEEPORA: a simple, affordable sensor strip that catches the first drop the moment it seeps out.'
   },
   mentor: {
     name: 'Sandip Dutta',
-    title: 'Head of Applied Sciences & Faculty Mentor',
-    institution: 'Department of Science & Innovation, Delhi Public School',
-    roleDescription: 'Advisory guidance on circuit breadboarding, physical measurement protocols, and experimental error analysis.'
+    title: 'Principal & Head of the Institute',
+    institution: 'PM Shri Jawahar Navodaya Vidyalaya',
+    roleDescription: 'Institutional leadership and guidance on circuit breadboarding, physical measurement protocols, and experimental error analysis.'
   }
 };
 
@@ -146,7 +146,7 @@ export const MEASURED_BENCH_READINGS: MeasuredReading[] = [
 ];
 
 export const PILOT_DEPLOYMENT_PLAN = {
-  schoolName: 'Delhi Public School, R.K. Puram',
+  schoolName: 'PM Shri Jawahar Navodaya Vidyalaya',
   campusWing: 'Junior & Middle School Academic Wing (Block B)',
   specificPipeDescription:
     'The primary 1-inch (25.4 mm O.D.) CPVC riser pipe branching off the 5,000-liter rooftop gravity storage tank. This pipe runs vertically down the external East brick facade, passing through a concealed concrete pipe shaft to feed the First-Floor Student Water Cooler Hub (4 push-taps) and the Ground-Floor Boys and Girls Sanitation Facilities.',

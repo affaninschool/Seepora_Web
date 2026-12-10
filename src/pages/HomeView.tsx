@@ -1,6 +1,6 @@
 import React from 'react';
 import { PageTab } from '../types';
-import heroImg from '../assets/images/hero_pipeline_rig_1791812665006.jpg';
+import { HeroPipe3DScene } from '../components/HeroPipe3DScene';
 import infraImg from '../assets/images/pipeline_infrastructure_field_1791812680537.jpg';
 import sensorMacroImg from '../assets/images/lab_sensor_strip_macro_1791812691943.jpg';
 import {
@@ -141,27 +141,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Hero Visual Apparatus */}
+          {/* Right Column: Interactive Moving 3D Cartoon Pipe Scene */}
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm group">
-              <img
-                src={heroImg}
-                alt="SEEPORA laboratory acrylic pipeline test rig instrumented with horizontal conductive sensor strip"
-                className="w-full h-[340px] sm:h-[420px] object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                referrerPolicy="no-referrer"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/85 via-slate-900/30 to-transparent flex flex-col justify-end p-6 text-white">
-                <span className="text-xs font-mono text-cyan-300 tracking-wider uppercase mb-1">
-                  Experimental Laboratory Test Rig
-                </span>
-                <h3 className="text-base sm:text-lg font-bold text-white">
-                  Horizontal Rainwater-Sensor Strip on Pressurized Acrylic Pipe
-                </h3>
-                <p className="text-xs text-slate-300 mt-1 max-w-lg">
-                  Acrylic test specimen under 3.5 bar continuous fluid circulation. Gold-plated interdigitated electrode strip positioned along the lower pipe invert.
-                </p>
-              </div>
-            </div>
+            <HeroPipe3DScene />
           </div>
         </div>
       </section>
@@ -206,7 +188,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2 text-slate-300">
-              <span>Faculty Mentor:</span>
+              <span>Head of Institute:</span>
               <strong className="text-white">{PROJECT_METADATA.mentor.name}</strong>
               <span className="text-slate-400">({PROJECT_METADATA.mentor.title})</span>
             </div>
@@ -484,10 +466,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <span>Academic Engineering</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
-              Affan Adil & Faculty Mentorship (Delhi Public School, R.K. Puram)
+              Affan Adil & Institutional Leadership (PM Shri Jawahar Navodaya Vidyalaya)
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              SEEPORA is a student engineering initiative developed by Affan Adil under the mentorship of Sandip Dutta, Head of Applied Sciences. Built for the Seva First Innovation Challenge to solve real campus water leakage.
+              SEEPORA is a student engineering initiative developed by Affan Adil under the guidance of Sandip Dutta, Principal (Head of the Institute) at PM Shri Jawahar Navodaya Vidyalaya. Built for the Seva First Innovation Challenge to solve real campus water leakage.
             </p>
           </div>
           <button

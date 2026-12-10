@@ -168,13 +168,13 @@ const SLIDES: SlideData[] = [
       }
     ],
     speakerNote:
-      'We conducted 80 trials under mentor Sandip Dutta. The lower invert strip caught 100% of underside drips. We also documented the limitation: external rain needs a protective shroud.',
+      'We conducted 80 trials under Principal Sandip Dutta. The lower invert strip caught 100% of underside drips. We also documented the limitation: external rain needs a protective shroud.',
     visualType: 'trials'
   },
   {
     id: 5,
     title: 'Campus Pilot & Seva First Mission',
-    subtitle: 'Protecting 895 students and drinking infrastructure at Delhi Public School',
+    subtitle: 'Protecting 895 students and drinking infrastructure at PM Shri Jawahar Navodaya Vidyalaya',
     accent: 'from-amber-400 via-orange-500 to-rose-500',
     badge: 'SLIDE 05 · SOCIAL SEVA & PILOT',
     themeGradient: 'from-slate-950 via-amber-950/60 to-slate-950',
@@ -189,7 +189,7 @@ const SLIDES: SlideData[] = [
       },
       {
         icon: 'school',
-        title: 'DPS R.K. Puram Pilot Corridor',
+        title: 'Campus Pilot Corridor',
         desc: 'Monitoring the 2.5-inch main PVC drinking riser feeding ground, 1st, and 2nd floor water cooler banks.'
       },
       {
@@ -457,7 +457,7 @@ export const TwoMinuteTourModal: React.FC<TwoMinuteTourModalProps> = ({
                     <span>Seva First Innovation Challenge</span>
                   </div>
                   <p className="text-[11px] text-slate-300">
-                    Created by high school student Affan Adil under the mentorship of Sandip Dutta at Delhi Public School, R.K. Puram.
+                    Created by high school student Affan Adil under the guidance of Principal Sandip Dutta at PM Shri Jawahar Navodaya Vidyalaya.
                   </p>
                   <button
                     onClick={() => {

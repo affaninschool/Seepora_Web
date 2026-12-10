@@ -63,7 +63,7 @@ export const Footer: React.FC<FooterProps> = ({
               Detect Leaks. Protect Every Drop.
             </p>
             <p className="text-xs text-slate-400 leading-relaxed max-w-md">
-              A student engineering research project exploring low-cost, surface-mounted rainwater sensor-strip nodes for localized water pipeline leak detection. Developed by Affan Adil under the mentorship of Sandip Dutta at Delhi Public School, R.K. Puram.
+              A student engineering research project exploring low-cost, surface-mounted rainwater sensor-strip nodes for localized water pipeline leak detection. Developed by Affan Adil under the guidance of Principal Sandip Dutta at PM Shri Jawahar Navodaya Vidyalaya.
             </p>
 
             {/* Version Switch & V1 Link */}
@@ -189,9 +189,9 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Project SEEPORA. Affan Adil · Delhi Public School, R.K. Puram.</p>
+          <p>© {new Date().getFullYear()} Project SEEPORA. Affan Adil · PM Shri Jawahar Navodaya Vidyalaya.</p>
           <div className="flex flex-wrap items-center gap-3 text-slate-400">
-            <span>Faculty Mentor: Sandip Dutta</span>
+            <span>Principal: Sandip Dutta</span>
             <span>·</span>
             <button
               onClick={() => onOpenBrief?.()}

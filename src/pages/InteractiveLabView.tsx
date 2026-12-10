@@ -6,27 +6,18 @@ import {
   RotateCcw,
   Sparkles,
   CloudRain,
-  Flame,
   Gauge,
   Droplet,
-  Info,
   CheckCircle2,
   AlertTriangle,
   Beaker,
-  Maximize2,
   Volume2,
   VolumeX,
   Award,
-  Zap,
   Activity,
-  ArrowRight,
   Eye,
-  Radio,
-  FileText,
-  Clock,
-  Layers,
-  ShieldCheck,
-  Cpu
+  Crosshair,
+  ShieldCheck
 } from 'lucide-react';
 
 type PipeMaterial = 'PVC' | 'HDPE' | 'IRON' | 'COPPER';
@@ -53,32 +44,40 @@ const DEMO_STAGES: DemoStageInfo[] = [
     stage: 1,
     title: 'Stage 1: Pristine Pipeline (Nominal High-Impedance Baseline)',
     badge: 'NORMAL BASELINE',
-    description: 'The pipeline operates under standard 3.5 bar hydrostatic pressure with intact wall integrity (0 µm crack). Dry ambient air between the interdigitated electrodes results in open-circuit resistance (>480 kΩ).',
-    judgeTakeaway: 'Proves high electrical baseline impedance (>450 kΩ), establishing zero baseline noise and zero spurious current leakage.',
+    description:
+      'The pipeline operates under standard 3.5 bar hydrostatic pressure with intact wall integrity (0 µm crack). Dry ambient air between the interdigitated electrodes results in open-circuit resistance (>480 kΩ).',
+    judgeTakeaway:
+      'Proves high electrical baseline impedance (>450 kΩ), establishing zero baseline noise and zero spurious current leakage.',
     params: { crackSize: 0, pressure: 3.5, flowRate: 45, externalRain: 0, material: 'PVC' }
   },
   {
     stage: 2,
     title: 'Stage 2: Micro-Fissure Inception & Gravity Invert Wetting',
     badge: 'MICRO-SEEPAGE DETECTED',
-    description: 'A 140 µm hairline fracture forms on the pipe circumference. Escaping droplets travel down the outer wall under gravity to the 6 o’clock invert strip, collapsing impedance from 490 kΩ down to 18 kΩ in 1.4 seconds.',
-    judgeTakeaway: 'Demonstrates deterministic gravity accumulation: internal leaks ALWAYS concentrate at the lower invert, triggering sub-2-second local buzzer alarms.',
+    description:
+      'A 140 µm hairline fracture forms on the pipe circumference. Escaping droplets travel down the outer wall under gravity to the 6 o’clock invert strip, collapsing impedance from 490 kΩ down to 18 kΩ in 1.4 seconds.',
+    judgeTakeaway:
+      'Demonstrates deterministic gravity accumulation: internal leaks ALWAYS concentrate at the lower invert, triggering sub-2-second local buzzer alarms.',
     params: { crackSize: 140, pressure: 3.8, flowRate: 42, externalRain: 0, material: 'PVC' }
   },
   {
     stage: 3,
     title: 'Stage 3: Weather Stress Test (Differential Rain Rejection)',
     badge: 'EXTERNAL RAIN (NO FALSE ALARM)',
-    description: 'Torrential rainfall (85%) strikes the pipe exterior. The top crown strip wets first, while the internal pipe is safe. The dual-strip differential algorithm classifies this as weather and rejects the alarm.',
-    judgeTakeaway: 'Solves the #1 problem of surface moisture sensors: differential crown-invert analysis eliminates false alarms without requiring expensive acoustic sensors.',
+    description:
+      'Torrential rainfall (85%) strikes the pipe exterior. The top crown strip wets first, while the internal pipe is safe. The dual-strip differential algorithm classifies this as weather and rejects the alarm.',
+    judgeTakeaway:
+      'Solves the #1 problem of surface moisture sensors: differential crown-invert analysis eliminates false alarms without requiring expensive acoustic sensors.',
     params: { crackSize: 0, pressure: 3.2, flowRate: 45, externalRain: 85, material: 'PVC' }
   },
   {
     stage: 4,
     title: 'Stage 4: Critical Joint Burst & Automated Isolation Protocol',
     badge: 'EMERGENCY RUPTURE',
-    description: 'A major 420 µm joint displacement under 5.2 bar pressure discharges >85 L/h. Resistance collapses to <8 kΩ. The controller issues an immediate digital isolation trigger to save the campus drinking reserve.',
-    judgeTakeaway: 'Proves full-scale emergency response capability, bridging affordable high school hardware with automated municipal safety protocols.',
+    description:
+      'A major 420 µm joint displacement under 5.2 bar pressure discharges >85 L/h. Resistance collapses to <8 kΩ. The controller issues an immediate digital isolation trigger to save the campus drinking reserve.',
+    judgeTakeaway:
+      'Proves full-scale emergency response capability, bridging affordable high school hardware with automated municipal safety protocols.',
     params: { crackSize: 420, pressure: 5.2, flowRate: 65, externalRain: 10, material: 'PVC' }
   }
 ];
@@ -88,12 +87,20 @@ export const InteractiveLabView: React.FC = () => {
   const [flowRate, setFlowRate] = useState<number>(45); // L/min (0 - 100)
   const [pressure, setPressure] = useState<number>(3.5); // bar (0.5 - 8.0)
   const [crackSize, setCrackSize] = useState<number>(0); // µm (0 - 500)
+  const lastActiveCrackRef = useRef<number>(160);
   const [externalRain, setExternalRain] = useState<number>(0); // % (0 - 100)
   const [stripGain, setStripGain] = useState<number>(1.0); // 0.2 - 2.0
-  const [dualStripMode, setDualStripMode] = useState<boolean>(true); // Differential dual strip
+  const [dualStripMode, setDualStripMode] = useState<boolean>(true);
   const [pipeMaterial, setPipeMaterial] = useState<PipeMaterial>('PVC');
-  const [leakAngularPos, setLeakAngularPos] = useState<number>(180); // 0=top, 90=right, 180=bottom invert, 270=left
+
+  // Leak placement & visualization layers
+  const [leakAxialPercent, setLeakAxialPercent] = useState<number>(46); // 20% - 80% along span
+  const [leakAngularPos, setLeakAngularPos] = useState<number>(135); // 0=top crown, 90=right, 180=bottom invert, 270=left
   const [perspective, setPerspective] = useState<RigPerspective>('LONGITUDINAL');
+  const [showStreamlines, setShowStreamlines] = useState<boolean>(true);
+  const [showLeakVisuals, setShowLeakVisuals] = useState<boolean>(true);
+  const [showSensorPulses, setShowSensorPulses] = useState<boolean>(true);
+  const [showCadDimensions, setShowCadDimensions] = useState<boolean>(true);
 
   // Judge Demonstration Tour State
   const [demoStage, setDemoStage] = useState<DemoStage>(null);
@@ -105,57 +112,85 @@ export const InteractiveLabView: React.FC = () => {
   const audioContextRef = useRef<AudioContext | null>(null);
   const lastBeepTimeRef = useRef<number>(0);
 
-  // Oscilloscope History Points (last 24 points)
-  const [chartHistory, setChartHistory] = useState<{ t: number; r: number; v: number }[]>([]);
+  // Oscilloscope History Points (last 20 points)
+  const [chartHistory, setChartHistory] = useState<{ t: number; r: number; v: number }[]>([
+    { t: Date.now(), r: 492.0, v: 2.74 }
+  ]);
 
-  // Simulation time loop & playback controls
-  const [tick, setTick] = useState<number>(0);
+  // Smooth continuous 60fps simulation phase & playback controls
+  const [simTime, setSimTime] = useState<number>(0);
   const [isSimPlaying, setIsSimPlaying] = useState<boolean>(true);
   const [simSpeed, setSimSpeed] = useState<number>(1.0); // 0.25x to 3.0x
+  const lastRafRef = useRef<number | null>(null);
+
+  // Remember last non-zero crack aperture for seamless Show Leak toggling
+  useEffect(() => {
+    if (crackSize > 0) {
+      lastActiveCrackRef.current = crackSize;
+    }
+  }, [crackSize]);
 
   // Initialize Web Audio Context on user request
-  const playBuzzerBeep = useCallback((freq = 2400, duration = 0.08) => {
-    if (!soundEnabled) return;
-    try {
-      if (!audioContextRef.current) {
-        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+  const playBuzzerBeep = useCallback(
+    (freq = 2400, duration = 0.08) => {
+      if (!soundEnabled) return;
+      try {
+        if (!audioContextRef.current) {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          audioContextRef.current = new AudioCtx();
+        }
+        const ctx = audioContextRef.current;
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        const now = ctx.currentTime;
+        if (now - lastBeepTimeRef.current < 0.45) return;
+        lastBeepTimeRef.current = now;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch {
+        // Ignore audio errors if restricted by browser autoplay policy
       }
-      const ctx = audioContextRef.current;
-      if (ctx.state === 'suspended') {
-        ctx.resume();
-      }
-      const now = ctx.currentTime;
-      if (now - lastBeepTimeRef.current < 0.35) return; // limit frequency
-      lastBeepTimeRef.current = now;
+    },
+    [soundEnabled]
+  );
 
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(freq, now);
-
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
-    } catch {
-      // Ignore audio context errors if browser restricts
-    }
-  }, [soundEnabled]);
-
-  // Main animation tick loop scaled by simulation playback & speed
+  // Smooth 60fps requestAnimationFrame simulation loop
   useEffect(() => {
-    if (!isSimPlaying) return;
-    const intervalMs = Math.max(16, Math.round(50 / simSpeed));
-    const timer = setInterval(() => {
-      setTick((t) => (t + 1) % 1000);
-    }, intervalMs);
-    return () => clearInterval(timer);
+    if (!isSimPlaying) {
+      lastRafRef.current = null;
+      return;
+    }
+
+    let frameId: number;
+    const step = (timestamp: number) => {
+      if (lastRafRef.current !== null) {
+        const dt = Math.min(0.05, (timestamp - lastRafRef.current) / 1000);
+        setSimTime((prev) => (prev + dt * simSpeed) % 10000);
+      }
+      lastRafRef.current = timestamp;
+      frameId = requestAnimationFrame(step);
+    };
+
+    frameId = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frameId);
+      lastRafRef.current = null;
+    };
   }, [isSimPlaying, simSpeed]);
 
-  // Physical calculations
+  // Physical hydraulic & electrical impedance model
   // Orifice equation: Q_leak = Cd * Area * sqrt(2 * P / rho)
   const leakRateLPerHour = useMemo(() => {
     if (crackSize === 0) return 0;
@@ -163,61 +198,59 @@ export const InteractiveLabView: React.FC = () => {
     const pressurePa = pressure * 100000;
     const velocity = Math.sqrt((2 * pressurePa) / 1000); // m/s
     const rateM3PerSec = 0.62 * (crackAreaMm2 * 1e-6) * velocity;
-    return Number((rateM3PerSec * 3600 * 1000).toFixed(2)); // L/hour
+    return Number((rateM3PerSec * 3600 * 1000).toFixed(2));
   }, [crackSize, pressure]);
 
   const annualLossM3 = useMemo(() => {
     return Number(((leakRateLPerHour * 24 * 365) / 1000).toFixed(1));
   }, [leakRateLPerHour]);
 
-  // Wetting calculations
-  // Lower Invert Strip Wetting (Internal leak accumulates directly here by gravity)
+  // Lower Invert Strip Wetting (internal leak accumulates at 6 o'clock invert by gravity)
   const invertWettingPercent = useMemo(() => {
     const leakFactor = Math.min(100, (crackSize / 350) * 100);
-    const rainInvertBleed = externalRain * 0.25; // only small portion of rain flows to bottom
+    const rainInvertBleed = externalRain * 0.25;
     const total = Math.min(100, (leakFactor + rainInvertBleed) * stripGain);
     return Number(total.toFixed(1));
   }, [crackSize, externalRain, stripGain]);
 
-  // Upper Crown Strip Wetting (Rain wets top first; internal leak doesn't reach top against gravity)
+  // Upper Crown Strip Wetting (rain hits crown first; internal leak stays below core)
   const crownWettingPercent = useMemo(() => {
     const rainFactor = externalRain * 0.95;
     const total = Math.min(100, rainFactor * stripGain);
     return Number(total.toFixed(1));
   }, [externalRain, stripGain]);
 
-  // Resistance: R(wet) = R_dry / (1 + k * Wetting)
+  // Electrical Resistance Model: R(wet) = R_dry / (1 + k * Wetting)
   const invertResistanceKOhms = useMemo(() => {
     if (invertWettingPercent <= 0.5) return 492.0;
-    const r = 500 / (1 + (invertWettingPercent / 2.5));
+    const r = 500 / (1 + invertWettingPercent / 2.5);
     return Number(Math.max(4.2, r).toFixed(1));
   }, [invertWettingPercent]);
 
   const crownResistanceKOhms = useMemo(() => {
     if (crownWettingPercent <= 0.5) return 498.0;
-    const r = 500 / (1 + (crownWettingPercent / 2.5));
+    const r = 500 / (1 + crownWettingPercent / 2.5);
     return Number(Math.max(4.5, r).toFixed(1));
   }, [crownWettingPercent]);
 
   const invertVoltage = useMemo(() => {
-    // 3.3V divider with 100k pullup: V = 3.3 * (R / (R + 100))
     return Number((3.3 * (invertResistanceKOhms / (invertResistanceKOhms + 100))).toFixed(2));
   }, [invertResistanceKOhms]);
 
-  // Update chart history based on simulation playback & speed
+  // Update oscilloscope trace history based on playback & speed
   useEffect(() => {
     if (!isSimPlaying) return;
-    const sampleIntervalMs = Math.max(150, Math.round(800 / simSpeed));
+    const sampleIntervalMs = Math.max(150, Math.round(700 / simSpeed));
     const interval = setInterval(() => {
       setChartHistory((prev) => {
         const next = [...prev, { t: Date.now(), r: invertResistanceKOhms, v: invertVoltage }];
-        return next.slice(-20); // Keep last 20 ticks
+        return next.slice(-20);
       });
     }, sampleIntervalMs);
     return () => clearInterval(interval);
   }, [isSimPlaying, simSpeed, invertResistanceKOhms, invertVoltage]);
 
-  // Intelligent Classification
+  // Intelligent Differential Classification
   const classification = useMemo(() => {
     if (crackSize > 300 && invertResistanceKOhms < 15) {
       return {
@@ -264,45 +297,26 @@ export const InteractiveLabView: React.FC = () => {
     };
   }, [invertResistanceKOhms, crownResistanceKOhms, crackSize]);
 
-  // Dynamic pulse & RGB color-shift values for leak detection visualization (high-contrast on white bench)
+  // Smooth continuous pulse & color-shift values
   const isCriticalLeak = classification.type === 'CRITICAL';
-  const pulseCycle = isCriticalLeak ? 14 : 24;
-  const pulsePhaseA = (tick % pulseCycle) / pulseCycle;
-  const pulsePhaseB = ((tick + Math.floor(pulseCycle / 2)) % pulseCycle) / pulseCycle;
-  const colorOsc = 0.5 + 0.5 * Math.sin((tick * Math.PI) / (isCriticalLeak ? 5 : 8));
-  const leakColorShift = `rgb(${Math.round(2 + (225 - 2) * colorOsc)}, ${Math.round(132 + (29 - 132) * colorOsc)}, ${Math.round(199 + (72 - 199) * colorOsc)})`;
+  const pulseFreq = isCriticalLeak ? 1.5 : 0.85;
+  const pulsePhaseA = (simTime * pulseFreq) % 1;
+  const pulsePhaseB = (simTime * pulseFreq + 0.33) % 1;
+  const pulsePhaseC = (simTime * pulseFreq + 0.66) % 1;
+  const colorOsc = 0.5 + 0.5 * Math.sin(simTime * (isCriticalLeak ? 9.0 : 5.2));
+  const leakColorShift = `rgb(${Math.round(2 + (225 - 2) * colorOsc)}, ${Math.round(
+    132 + (29 - 132) * colorOsc
+  )}, ${Math.round(199 + (72 - 199) * colorOsc)})`;
 
-  // Trigger hardware audio beep if leak alert is active, simulation is running, and sound enabled
+  // Trigger audio beep when leak alert active
   useEffect(() => {
     if (isSimPlaying && classification.isAlert) {
-      playBuzzerBeep(classification.type === 'CRITICAL' ? 2800 : 2200, 0.09);
+      playBuzzerBeep(classification.type === 'CRITICAL' ? 2800 : 2200, 0.08);
     }
-  }, [isSimPlaying, classification, tick, playBuzzerBeep]);
-
-  // Demo auto-advance timer
-  useEffect(() => {
-    if (!isDemoPlaying || demoStage === null) return;
-
-    const timer = setInterval(() => {
-      setDemoTimerSeconds((prev) => {
-        if (prev <= 1) {
-          // Advance to next stage
-          setDemoStage((curr) => {
-            const next = ((curr || 1) % 4 + 1) as DemoStage;
-            applyDemoStage(next);
-            return next;
-          });
-          return 15;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [isDemoPlaying, demoStage]);
+  }, [isSimPlaying, classification, simTime, playBuzzerBeep]);
 
   // Apply Demo Stage Parameters
-  const applyDemoStage = (stage: DemoStage) => {
+  const applyDemoStage = useCallback((stage: DemoStage) => {
     if (!stage) return;
     const info = DEMO_STAGES.find((s) => s.stage === stage);
     if (!info) return;
@@ -311,10 +325,31 @@ export const InteractiveLabView: React.FC = () => {
     setFlowRate(info.params.flowRate);
     setExternalRain(info.params.externalRain);
     setPipeMaterial(info.params.material);
+    setShowLeakVisuals(true);
     setDemoTimerSeconds(15);
-  };
+  }, []);
+
+  // Demo auto-advance timer
+  useEffect(() => {
+    if (!isDemoPlaying || demoStage === null) return;
+    const timer = setInterval(() => {
+      setDemoTimerSeconds((prev) => {
+        if (prev <= 1) {
+          setDemoStage((curr) => {
+            const next = (((curr || 1) % 4) + 1) as DemoStage;
+            applyDemoStage(next);
+            return next;
+          });
+          return 15;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isDemoPlaying, demoStage, applyDemoStage]);
 
   const startJudgeDemo = () => {
+    setIsSimPlaying(true);
     setDemoStage(1);
     setIsDemoPlaying(true);
     applyDemoStage(1);
@@ -325,12 +360,11 @@ export const InteractiveLabView: React.FC = () => {
     setIsDemoPlaying(false);
   };
 
-  // Quick Preset Handlers
   const applyPreset = (presetName: 'NORMAL' | 'PINHOLE' | 'RAIN' | 'BURST') => {
     exitJudgeDemo();
     if (presetName === 'NORMAL') {
       setFlowRate(45);
-      setPressure(3.2);
+      setPressure(3.5);
       setCrackSize(0);
       setExternalRain(0);
       setStripGain(1.0);
@@ -340,9 +374,10 @@ export const InteractiveLabView: React.FC = () => {
       setCrackSize(140);
       setExternalRain(0);
       setStripGain(1.0);
+      setShowLeakVisuals(true);
     } else if (presetName === 'RAIN') {
       setFlowRate(45);
-      setPressure(3.0);
+      setPressure(3.2);
       setCrackSize(0);
       setExternalRain(85);
       setStripGain(1.0);
@@ -352,10 +387,21 @@ export const InteractiveLabView: React.FC = () => {
       setCrackSize(420);
       setExternalRain(10);
       setStripGain(1.2);
+      setShowLeakVisuals(true);
     }
   };
 
-  // Full Simulation Reset Handler
+  const toggleLeakActive = () => {
+    exitJudgeDemo();
+    if (crackSize > 0) {
+      setCrackSize(0);
+    } else {
+      setCrackSize(lastActiveCrackRef.current || 160);
+      setShowLeakVisuals(true);
+      setIsSimPlaying(true);
+    }
+  };
+
   const handleResetSimulation = () => {
     exitJudgeDemo();
     setFlowRate(45);
@@ -365,64 +411,93 @@ export const InteractiveLabView: React.FC = () => {
     setStripGain(1.0);
     setPipeMaterial('PVC');
     setDualStripMode(true);
-    setTick(0);
+    setLeakAxialPercent(46);
+    setLeakAngularPos(135);
+    setShowStreamlines(true);
+    setShowLeakVisuals(true);
+    setShowSensorPulses(true);
+    setShowCadDimensions(true);
+    setSimTime(0);
     setChartHistory([{ t: Date.now(), r: 492.0, v: 2.74 }]);
     setSimSpeed(1.0);
     setIsSimPlaying(true);
   };
 
-  return (
-    <div className="bg-white text-slate-900 min-h-screen py-8 sm:py-12 space-y-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+  // Longitudinal SVG Coordinate Geometry
+  const pipeStartX = 76;
+  const pipeEndX = 536;
+  const pipeSpanW = pipeEndX - pipeStartX; // 460
+  const leakX = Math.round(pipeStartX + (leakAxialPercent / 100) * pipeSpanW);
+  const gapW = crackSize > 0 ? Math.max(6, Math.min(22, Math.round(crackSize / 20))) : 0;
+  const badgeCenterX = Math.max(185, Math.min(445, leakX));
 
+  // Pipe wall gradient ID per material
+  const pipeGradId =
+    pipeMaterial === 'PVC'
+      ? 'url(#pvcPipeGrad)'
+      : pipeMaterial === 'HDPE'
+      ? 'url(#hdpePipeGrad)'
+      : pipeMaterial === 'COPPER'
+      ? 'url(#copperPipeGrad)'
+      : 'url(#ironPipeGrad)';
+
+  return (
+    <div className="bg-white text-slate-900 min-h-screen py-8 sm:py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* 1. Header Bar & Judge Demonstration Banner */}
         <div className="space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-blue-700 uppercase tracking-wider">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-medium text-slate-500">
+                <span className="inline-flex items-center gap-1.5 text-blue-700 font-semibold">
                   <Beaker className="w-3.5 h-3.5 text-blue-600" />
-                  <span>SEEPORA Virtual Lab Digital Twin</span>
+                  <span>SEEPORA Hydraulic Digital Twin</span>
                 </span>
-                <span className="text-slate-300">·</span>
-                <span className="text-amber-600">Primary Competition Attraction</span>
+                <span aria-hidden="true">·</span>
+                <span>Bench Telemetry & Dual-Strip Differential Test Rig</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight mt-1">
-                Interactive Test Bench & Digital Twin
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 tracking-tight text-balance">
+                Interactive Test Bench & Pipeline Simulator
               </h1>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
-                Simulate internal hydrostatic pressures, micro-fissure apertures, environmental rainfall stress, and live electrical impedance response in real time.
+              <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
+                Configure hydrostatic pressure, laminar flow velocity, micro-fissure geometry, and external rainfall to inspect live pipeline hydraulics and electrical impedance telemetry.
               </p>
             </div>
 
             {/* Quick Actions & Sound Toggle */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
+                type="button"
                 onClick={() => setSoundEnabled(!soundEnabled)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-mono font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
                   soundEnabled
-                    ? 'bg-amber-50 text-amber-800 border-amber-300 shadow-sm'
-                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:text-slate-900 hover:bg-slate-200/70'
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
                 title="Toggle simulated hardware buzzer audio"
               >
-                {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-amber-600" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
+                {soundEnabled ? (
+                  <Volume2 className="w-3.5 h-3.5 text-amber-600" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 text-slate-500" />
+                )}
                 <span>{soundEnabled ? 'Buzzer Active' : 'Buzzer Muted'}</span>
               </button>
 
-              {/* Start Judge Demo Button */}
               {demoStage === null ? (
                 <button
+                  type="button"
                   onClick={startJudgeDemo}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-rose-500/20 transition-all cursor-pointer active:scale-95 animate-pulse"
+                  className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-100" />
-                  <span>Start Judge Guided Demonstration</span>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Guided 4-Stage Demo</span>
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={exitJudgeDemo}
-                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Exit Guided Demo</span>
                 </button>
@@ -432,16 +507,16 @@ export const InteractiveLabView: React.FC = () => {
 
           {/* Judge Guided Demonstration Overlay (When Active) */}
           {demoStage !== null && (
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-50 via-white to-blue-50 border-2 border-amber-400 shadow-md space-y-3 animate-in fade-in duration-200">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-800 font-bold font-mono">
+            <div className="p-5 rounded-xl bg-slate-50 border border-amber-300 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-800 font-bold font-mono text-xs">
                     0{demoStage}
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-amber-700 font-semibold">
-                      Judge Guided Showcase · Stage {demoStage} of 4
-                    </span>
+                    <div className="text-[11px] font-mono text-amber-700 font-semibold">
+                      Guided Showcase · Stage {demoStage} of 4
+                    </div>
                     <h3 className="text-base font-bold text-slate-900">
                       {DEMO_STAGES[demoStage - 1].title}
                     </h3>
@@ -450,25 +525,33 @@ export const InteractiveLabView: React.FC = () => {
 
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => setIsDemoPlaying(!isDemoPlaying)}
-                    className="px-3 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 hover:text-slate-900 text-xs font-mono flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-mono flex items-center gap-1.5 cursor-pointer"
                   >
-                    {isDemoPlaying ? <Pause className="w-3 h-3 text-amber-600" /> : <Play className="w-3 h-3 text-emerald-600" />}
-                    <span>{isDemoPlaying ? `Auto-Advancing (${demoTimerSeconds}s)` : 'Paused'}</span>
+                    {isDemoPlaying ? (
+                      <Pause className="w-3 h-3 text-amber-600" />
+                    ) : (
+                      <Play className="w-3 h-3 text-emerald-600" />
+                    )}
+                    <span className="tabular-nums">
+                      {isDemoPlaying ? `Auto (${demoTimerSeconds}s)` : 'Paused'}
+                    </span>
                   </button>
 
                   <div className="flex items-center gap-1">
                     {[1, 2, 3, 4].map((s) => (
                       <button
                         key={s}
+                        type="button"
                         onClick={() => {
                           setDemoStage(s as DemoStage);
                           applyDemoStage(s as DemoStage);
                         }}
-                        className={`w-7 h-7 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                        className={`w-7 h-7 rounded-lg text-xs font-mono font-bold transition-colors cursor-pointer ${
                           demoStage === s
-                            ? 'bg-amber-500 text-white shadow-sm'
-                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
                         }`}
                       >
                         {s}
@@ -479,16 +562,16 @@ export const InteractiveLabView: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
-                <div className="md:col-span-8 space-y-1">
-                  <p className="text-slate-700 leading-relaxed">
+                <div className="md:col-span-8">
+                  <p className="text-slate-700 leading-relaxed text-sm">
                     {DEMO_STAGES[demoStage - 1].description}
                   </p>
                 </div>
-                <div className="md:col-span-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
-                  <strong className="text-amber-700 uppercase font-mono text-[10px] block">
-                    Judge Evaluation Takeaway:
-                  </strong>
-                  <p className="text-[11px] leading-relaxed">
+                <div className="md:col-span-4 p-3 rounded-lg bg-white border border-slate-200 text-slate-700 space-y-1">
+                  <div className="text-amber-700 font-mono text-[11px] font-semibold">
+                    Engineering Takeaway
+                  </div>
+                  <p className="text-xs leading-relaxed">
                     {DEMO_STAGES[demoStage - 1].judgeTakeaway}
                   </p>
                 </div>
@@ -496,34 +579,54 @@ export const InteractiveLabView: React.FC = () => {
             </div>
           )}
 
-          {/* Quick Scenario Preset Pills (When Demo is Inactive) */}
+          {/* Scenario Presets & Rig Perspective Bar */}
           {demoStage === null && (
             <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-mono text-slate-600 font-semibold px-1">
-                  Scenario Presets:
+                  Test Scenarios:
                 </span>
                 <button
+                  type="button"
                   onClick={() => applyPreset('NORMAL')}
-                  className="px-3 py-1 text-xs font-mono font-semibold rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+                  className={`px-3 py-1.5 text-xs font-mono font-semibold rounded-lg border transition-colors cursor-pointer ${
+                    crackSize === 0 && externalRain === 0
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
                 >
                   Intact Pipe (0 µm)
                 </button>
                 <button
+                  type="button"
                   onClick={() => applyPreset('PINHOLE')}
-                  className="px-3 py-1 text-xs font-mono font-semibold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer"
+                  className={`px-3 py-1.5 text-xs font-mono font-semibold rounded-lg border transition-colors cursor-pointer ${
+                    crackSize > 0 && crackSize <= 220
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-white hover:bg-rose-50 text-rose-700 border-rose-200'
+                  }`}
                 >
                   Pinhole Leak (140 µm)
                 </button>
                 <button
+                  type="button"
                   onClick={() => applyPreset('RAIN')}
-                  className="px-3 py-1 text-xs font-mono font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer"
+                  className={`px-3 py-1.5 text-xs font-mono font-semibold rounded-lg border transition-colors cursor-pointer ${
+                    crackSize === 0 && externalRain >= 60
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-white hover:bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
                 >
                   Rainstorm Wetting (85%)
                 </button>
                 <button
+                  type="button"
                   onClick={() => applyPreset('BURST')}
-                  className="px-3 py-1 text-xs font-mono font-semibold rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer shadow-xs"
+                  className={`px-3 py-1.5 text-xs font-mono font-semibold rounded-lg border transition-colors cursor-pointer ${
+                    crackSize > 300
+                      ? 'bg-rose-700 text-white border-rose-700'
+                      : 'bg-white hover:bg-rose-50 text-rose-800 border-rose-300'
+                  }`}
                 >
                   Joint Burst (420 µm)
                 </button>
@@ -531,22 +634,23 @@ export const InteractiveLabView: React.FC = () => {
 
               {/* Rig Perspective Switcher */}
               <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200 text-xs font-mono">
-                <span className="text-slate-500 px-2 text-[11px]">View:</span>
                 <button
+                  type="button"
                   onClick={() => setPerspective('LONGITUDINAL')}
-                  className={`px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap ${
                     perspective === 'LONGITUDINAL'
-                      ? 'bg-blue-600 text-white font-bold'
+                      ? 'bg-blue-600 text-white font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Front Longitudinal
+                  Longitudinal Profile
                 </button>
                 <button
+                  type="button"
                   onClick={() => setPerspective('CROSS_SECTION')}
-                  className={`px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
+                  className={`px-3 py-1 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap ${
                     perspective === 'CROSS_SECTION'
-                      ? 'bg-blue-600 text-white font-bold'
+                      ? 'bg-blue-600 text-white font-semibold'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -557,45 +661,45 @@ export const InteractiveLabView: React.FC = () => {
           )}
 
           {/* Classifier Decision Banner */}
-          <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${classification.color}`}>
+          <div
+            className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${classification.color}`}
+          >
             <div className="flex items-center gap-3">
               {classification.type === 'NOMINAL' ? (
                 <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
               ) : classification.type === 'RAIN' ? (
                 <CloudRain className="w-5 h-5 shrink-0 text-amber-600" />
               ) : (
-                <AlertTriangle className="w-5 h-5 shrink-0 text-rose-600 animate-bounce" />
+                <AlertTriangle className="w-5 h-5 shrink-0 text-rose-600" />
               )}
               <div>
-                <div className="text-xs font-mono font-bold tracking-wider">
-                  CLASSIFIER DIAGNOSTIC: {classification.label}
+                <div className="text-xs font-mono font-bold tracking-wide">
+                  Classifier Diagnostic: {classification.label}
                 </div>
-                <div className="text-xs mt-0.5 opacity-90">
-                  {classification.detail}
-                </div>
+                <div className="text-xs mt-0.5 opacity-90">{classification.detail}</div>
               </div>
             </div>
-            <div className="flex items-center gap-3 text-xs font-mono">
-              <span className="opacity-80">ADC Threshold: 2.00 V</span>
-              <span className="px-2.5 py-0.5 rounded bg-white/90 border border-slate-200 text-slate-900 font-bold shadow-xs">
-                Sense: {invertVoltage} V ({invertResistanceKOhms} kΩ)
+            <div className="flex items-center gap-3 text-xs font-mono shrink-0">
+              <span className="opacity-80 tabular-nums">Threshold: 2.00 V</span>
+              <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-900 font-bold tabular-nums">
+                Sense: {invertVoltage.toFixed(2)} V ({invertResistanceKOhms.toFixed(1)} kΩ)
               </span>
             </div>
           </div>
         </div>
 
-        {/* 2. Main Lab Grid: Left Controls, Center Apparatus, Right Real-time Scope */}
+        {/* 2. Main Lab Grid: Left Physical Controls (4 cols) + Right Simulation Stage & Telemetry (8 cols) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
           {/* Left Column (4 cols): Physical Controls */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+          <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 space-y-6">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-xs font-bold font-mono text-blue-700 uppercase tracking-wider flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-blue-600" />
-                <span>Physical Test Inputs</span>
-              </h3>
+                <span>Physical Bench Parameters</span>
+              </h2>
               <button
-                onClick={() => applyPreset('NORMAL')}
+                type="button"
+                onClick={handleResetSimulation}
                 className="text-xs font-mono text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -606,40 +710,39 @@ export const InteractiveLabView: React.FC = () => {
             {/* Pipe Material Selector */}
             <div className="space-y-2">
               <div className="flex justify-between items-center text-xs">
-                <span className="font-semibold text-slate-700 font-mono">Pipe Conduit Material:</span>
+                <span className="font-semibold text-slate-700 font-mono">Pipe Conduit Material</span>
                 <span className="text-blue-700 font-mono font-bold">{pipeMaterial}</span>
               </div>
               <div className="grid grid-cols-4 gap-1.5 text-xs font-mono">
                 {(['PVC', 'HDPE', 'COPPER', 'IRON'] as PipeMaterial[]).map((mat) => (
                   <button
                     key={mat}
+                    type="button"
                     onClick={() => setPipeMaterial(mat)}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                       pipeMaterial === mat
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
                     {mat}
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-slate-500 leading-tight">
+              <p className="text-xs text-slate-500 leading-snug">
                 {pipeMaterial === 'PVC' || pipeMaterial === 'HDPE'
-                  ? '⚠️ Plastic conduit dampens acoustic vibrations by 47×. Acoustic loggers fail; SEEPORA works 100%.'
-                  : 'Metallic conduit transmits sound well, but SEEPORA detects at 98% lower cost.'}
+                  ? 'Polymer conduits attenuate acoustic waves by 47×; direct conductance sensing remains unaffected.'
+                  : 'Metallic conduits conduct sound waves, while SEEPORA verifies moisture directly at lower cost.'}
               </p>
             </div>
 
             {/* Control 1: Crack Aperture */}
-            <div className="space-y-2 pt-2 border-t border-slate-200">
+            <div className="space-y-2 pt-3 border-t border-slate-200">
               <div className="flex items-center justify-between text-xs">
                 <label htmlFor="crack-slider" className="font-semibold text-slate-700 font-mono">
                   Micro-Fissure Aperture
                 </label>
-                <span className="font-mono font-bold text-blue-700 tabular-nums">
-                  {crackSize} µm
-                </span>
+                <span className="font-mono font-bold text-blue-700 tabular-nums">{crackSize} µm</span>
               </div>
               <input
                 id="crack-slider"
@@ -654,18 +757,75 @@ export const InteractiveLabView: React.FC = () => {
                 }}
                 className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
               />
-              <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                <span>0 µm (Intact)</span>
+              <div className="flex justify-between text-[11px] text-slate-500 font-mono">
+                <span>0 µm (Sealed)</span>
                 <span>250 µm</span>
                 <span>500 µm (Burst)</span>
               </div>
             </div>
 
-            {/* Control 2: Internal Pressure */}
+            {/* Control 2: Leak Location (Axial or Circumferential depending on view) */}
             <div className="space-y-2">
+              {perspective === 'LONGITUDINAL' ? (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="axial-slider" className="font-semibold text-slate-700 font-mono">
+                      Axial Fissure Position
+                    </label>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">
+                      {Math.round(leakAxialPercent * 4.2)} mm ({leakAxialPercent}%)
+                    </span>
+                  </div>
+                  <input
+                    id="axial-slider"
+                    type="range"
+                    min="20"
+                    max="80"
+                    step="2"
+                    value={leakAxialPercent}
+                    onChange={(e) => setLeakAxialPercent(Number(e.target.value))}
+                    className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                  />
+                  <div className="flex justify-between text-[11px] text-slate-500 font-mono">
+                    <span>Inlet Side</span>
+                    <span>Mid-Span</span>
+                    <span>Outlet Side</span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="angle-slider" className="font-semibold text-slate-700 font-mono">
+                      Circumferential Fissure Angle
+                    </label>
+                    <span className="font-mono font-bold text-blue-700 tabular-nums">
+                      {leakAngularPos}°
+                    </span>
+                  </div>
+                  <input
+                    id="angle-slider"
+                    type="range"
+                    min="30"
+                    max="330"
+                    step="15"
+                    value={leakAngularPos}
+                    onChange={(e) => setLeakAngularPos(Number(e.target.value))}
+                    className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                  />
+                  <div className="flex justify-between text-[11px] text-slate-500 font-mono">
+                    <span>30° Upper-R</span>
+                    <span>180° Invert</span>
+                    <span>330° Upper-L</span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Control 3: Internal Pressure */}
+            <div className="space-y-2 pt-3 border-t border-slate-200">
               <div className="flex items-center justify-between text-xs">
                 <label htmlFor="pressure-slider" className="font-semibold text-slate-700 font-mono">
-                  Internal Hydrostatic Pressure
+                  Hydrostatic Line Pressure
                 </label>
                 <span className="font-mono font-bold text-blue-700 tabular-nums">
                   {pressure.toFixed(1)} bar
@@ -684,18 +844,18 @@ export const InteractiveLabView: React.FC = () => {
                 }}
                 className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
               />
-              <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+              <div className="flex justify-between text-[11px] text-slate-500 font-mono">
                 <span>0.5 bar</span>
-                <span>3.5 bar (School Riser)</span>
+                <span>3.5 bar (Riser)</span>
                 <span>8.0 bar</span>
               </div>
             </div>
 
-            {/* Control 3: Flow Velocity */}
+            {/* Control 4: Flow Velocity */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <label htmlFor="flow-slider" className="font-semibold text-slate-700 font-mono">
-                  Pump Circulation Flow Rate
+                  Circulation Flow Rate
                 </label>
                 <span className="font-mono font-bold text-blue-700 tabular-nums">
                   {flowRate} L/min
@@ -716,10 +876,13 @@ export const InteractiveLabView: React.FC = () => {
               />
             </div>
 
-            {/* Control 4: External Rain & Moisture */}
-            <div className="space-y-2 pt-2 border-t border-slate-200">
+            {/* Control 5: External Rain & Moisture */}
+            <div className="space-y-2 pt-3 border-t border-slate-200">
               <div className="flex items-center justify-between text-xs">
-                <label htmlFor="rain-slider" className="font-semibold text-slate-700 font-mono flex items-center gap-1.5">
+                <label
+                  htmlFor="rain-slider"
+                  className="font-semibold text-slate-700 font-mono flex items-center gap-1.5"
+                >
                   <CloudRain className="w-3.5 h-3.5 text-blue-600" />
                   <span>Ambient Rainfall Wetting</span>
                 </label>
@@ -740,22 +903,20 @@ export const InteractiveLabView: React.FC = () => {
                 }}
                 className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
               />
-              <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                <span>0% (Dry Indoor)</span>
+              <div className="flex justify-between text-[11px] text-slate-500 font-mono">
+                <span>0% (Dry)</span>
                 <span>50%</span>
                 <span>100% (Downpour)</span>
               </div>
             </div>
 
             {/* Dual Strip Differential Toggle */}
-            <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
               <div>
                 <div className="text-xs font-semibold text-slate-900 font-mono">
-                  Dual-Strip Differential Logic
+                  Dual-Strip Differential Mode
                 </div>
-                <div className="text-[10px] text-slate-500">
-                  Crown strip (top) + Invert strip (bottom)
-                </div>
+                <div className="text-xs text-slate-500">Crown strip (top) + Invert strip (bottom)</div>
               </div>
               <input
                 type="checkbox"
@@ -766,128 +927,273 @@ export const InteractiveLabView: React.FC = () => {
             </div>
 
             {/* Live Serial UART Packet Display */}
-            <div className="pt-2 border-t border-slate-200 space-y-1.5">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 block">
-                Live ESP8266 UART Serial String:
+            <div className="pt-3 border-t border-slate-200 space-y-1.5">
+              <span className="text-[11px] font-mono text-slate-500 block">
+                ESP8266 UART Telemetry Frame
               </span>
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[10px] text-emerald-700 font-semibold break-all select-all">
-                $SEEPORA,NODE_01,Z_INV={invertResistanceKOhms}k,Z_CRN={crownResistanceKOhms}k,V={invertVoltage}V,STAT={classification.type}*4A
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 font-mono text-[11px] text-emerald-700 font-semibold break-all select-all tabular-nums">
+                $SEEPORA,NODE_01,Z_INV={invertResistanceKOhms}k,Z_CRN={crownResistanceKOhms}k,V=
+                {invertVoltage.toFixed(2)}V,STAT={classification.type}*4A
               </div>
             </div>
           </div>
 
-          {/* Center & Right Column (8 cols): Simulation Controls, Apparatus Canvas & Scope */}
+          {/* Right Column (8 cols): Simulation Controls, Formal Pipe Apparatus & Scope */}
           <div className="lg:col-span-8 space-y-6">
+            {/* Simulation & Leak Control Panel */}
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                {/* Playback Controls + Quick Show Leak Toggle */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsSimPlaying(true)}
+                    aria-pressed={isSimPlaying}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                      isSimPlaying
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-400'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Simulate</span>
+                  </button>
 
-            {/* Simulation Control Panel */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex items-center gap-2 pr-2 border-r border-slate-200">
-                  <span className={`w-2 h-2 rounded-full ${isSimPlaying ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-                  <span className="text-xs font-mono font-bold text-slate-700 uppercase tracking-wider">
-                    Sim Controls
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsSimPlaying(false)}
+                    aria-pressed={!isSimPlaying}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                      !isSimPlaying
+                        ? 'bg-amber-50 text-amber-800 border-amber-400'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Pause className="w-3.5 h-3.5 fill-current" />
+                    <span>Pause</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleResetSimulation}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+                    title="Reset simulation clock, waveform data, speed, and default parameters"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Reset</span>
+                  </button>
+
+                  <span className="hidden sm:inline-block h-5 w-px bg-slate-200 mx-1" aria-hidden="true" />
+
+                  {/* Explicit Show Leak / Seal Pipe Toggle */}
+                  <button
+                    type="button"
+                    onClick={toggleLeakActive}
+                    aria-pressed={crackSize > 0}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                      crackSize > 0
+                        ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
+                        : 'bg-white text-slate-800 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'
+                    }`}
+                  >
+                    {crackSize > 0 ? (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Seal Leak ({crackSize} µm)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Droplet className="w-3.5 h-3.5 text-rose-600" />
+                        <span>Show Leak</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setIsSimPlaying(true)}
-                  aria-pressed={isSimPlaying}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
-                    isSimPlaying
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-400 shadow-xs'
-                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 hover:text-slate-900'
-                  }`}
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>Play</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsSimPlaying(false)}
-                  aria-pressed={!isSimPlaying}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
-                    !isSimPlaying
-                      ? 'bg-amber-50 text-amber-800 border-amber-400 shadow-xs'
-                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 hover:text-slate-900'
-                  }`}
-                >
-                  <Pause className="w-3.5 h-3.5 fill-current" />
-                  <span>Pause</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResetSimulation}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200 transition-colors cursor-pointer active:scale-95"
-                  title="Reset simulation clock, waveform data, speed, and default parameters"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Reset</span>
-                </button>
+                {/* Visualization Speed Slider */}
+                <div className="flex-1 xl:max-w-[240px] space-y-1">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <label
+                      htmlFor="sim-speed-slider"
+                      className="text-slate-600 font-semibold flex items-center gap-1.5"
+                    >
+                      <Gauge className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Speed</span>
+                    </label>
+                    <span className="font-bold text-blue-700 tabular-nums">
+                      {simSpeed.toFixed(2)}x
+                    </span>
+                  </div>
+                  <input
+                    id="sim-speed-slider"
+                    type="range"
+                    min="0.25"
+                    max="3.0"
+                    step="0.25"
+                    value={simSpeed}
+                    onChange={(e) => setSimSpeed(Number(e.target.value))}
+                    className="w-full accent-blue-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+                  />
+                </div>
               </div>
 
-              {/* Visualization Flow Speed Slider */}
-              <div className="flex-1 md:max-w-xs space-y-1">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <label htmlFor="sim-speed-slider" className="text-slate-600 font-semibold flex items-center gap-1.5">
-                    <Gauge className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Visualization Speed</span>
-                  </label>
-                  <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-bold tabular-nums">
-                    {simSpeed.toFixed(2)}x
+              {/* Visualization Layer Options Bar */}
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-mono text-slate-500 flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Visual Layers:</span>
                   </span>
+                  <label className="inline-flex items-center gap-1.5 font-mono text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={showStreamlines}
+                      onChange={(e) => setShowStreamlines(e.target.checked)}
+                      className="rounded accent-blue-600 cursor-pointer"
+                    />
+                    <span>Flow Streamlines</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 font-mono text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={showLeakVisuals}
+                      onChange={(e) => setShowLeakVisuals(e.target.checked)}
+                      className="rounded accent-blue-600 cursor-pointer"
+                    />
+                    <span>Leak Plume</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 font-mono text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={showSensorPulses}
+                      onChange={(e) => setShowSensorPulses(e.target.checked)}
+                      className="rounded accent-blue-600 cursor-pointer"
+                    />
+                    <span>Signal Pulses</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 font-mono text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={showCadDimensions}
+                      onChange={(e) => setShowCadDimensions(e.target.checked)}
+                      className="rounded accent-blue-600 cursor-pointer"
+                    />
+                    <span>CAD Callouts</span>
+                  </label>
                 </div>
-                <input
-                  id="sim-speed-slider"
-                  type="range"
-                  min="0.25"
-                  max="3.0"
-                  step="0.25"
-                  value={simSpeed}
-                  onChange={(e) => setSimSpeed(Number(e.target.value))}
-                  className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
-                />
-                <div className="flex justify-between text-[10px] font-mono text-slate-500">
-                  <span>0.25x Slow</span>
-                  <span>1.0x Normal</span>
-                  <span>3.0x Fast</span>
-                </div>
+
+                {perspective === 'LONGITUDINAL' && (
+                  <span className="text-[11px] font-mono text-slate-500 flex items-center gap-1">
+                    <Crosshair className="w-3 h-3 text-blue-600" />
+                    <span>Click pipe wall to relocate leak</span>
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Virtual Apparatus Canvas */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-600 border-b border-slate-200 pb-2">
-                <span className="flex items-center gap-2 text-blue-700 font-bold">
-                  <Activity className="w-4 h-4" />
+            {/* Virtual Apparatus CAD Canvas */}
+            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-600 border-b border-slate-200 pb-2.5">
+                <span className="flex items-center gap-2 text-slate-900 font-bold">
+                  <Activity className="w-4 h-4 text-blue-600" />
                   <span>
-                    RIG PERSPECTIVE: {perspective === 'LONGITUDINAL' ? 'LONGITUDINAL PROFILE (FRONT)' : 'RADIAL CROSS-SECTION (END-ON)'}
+                    {perspective === 'LONGITUDINAL'
+                      ? 'Longitudinal Hydraulic Profile (50 mm Bore)'
+                      : 'Radial Cross-Section View (End-On)'}
                   </span>
                 </span>
-                <div className="flex items-center gap-2 text-[11px]">
-                  <span className={`px-2 py-0.5 rounded font-bold ${
-                    isSimPlaying
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border border-amber-200'
-                  }`}>
-                    {isSimPlaying ? `FLOW ${simSpeed.toFixed(2)}x` : 'PAUSED'}
+                <div className="flex items-center gap-3 text-xs tabular-nums">
+                  <span
+                    className={`font-semibold ${
+                      isSimPlaying ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    {isSimPlaying ? `● Simulating ${simSpeed.toFixed(2)}×` : '❚❚ Paused'}
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
                   </span>
                   <span className="text-slate-500">
-                    PIPE: 50mm {pipeMaterial} · CLOCK: {tick}
+                    {pipeMaterial} · t = {simTime.toFixed(1)}s
                   </span>
                 </div>
               </div>
 
-              {/* VIEW 1: Longitudinal Acrylic Rig View */}
+              {/* VIEW 1: Formal Longitudinal CAD Rig */}
               {perspective === 'LONGITUDINAL' ? (
-                <div className="relative w-full h-[320px] sm:h-[350px] flex items-center justify-center bg-slate-50 rounded-xl border border-slate-200">
-                  <svg viewBox="0 0 700 350" className="w-full h-full select-none" xmlns="http://www.w3.org/2000/svg">
+                <div className="relative w-full h-[340px] sm:h-[380px] flex items-center justify-center bg-[#FAFBFD] rounded-lg border border-slate-200 overflow-hidden">
+                  <svg
+                    viewBox="0 0 760 390"
+                    className="w-full h-full select-none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    onClick={(e) => {
+                      const svg = e.currentTarget;
+                      const rect = svg.getBoundingClientRect();
+                      const clickX = ((e.clientX - rect.left) / rect.width) * 760;
+                      const clickY = ((e.clientY - rect.top) / rect.height) * 390;
+                      if (clickX >= pipeStartX + 40 && clickX <= pipeEndX - 40 && clickY >= 95 && clickY <= 265) {
+                        const pct = Math.round(((clickX - pipeStartX) / pipeSpanW) * 100);
+                        setLeakAxialPercent(Math.max(20, Math.min(80, pct)));
+                      }
+                    }}
+                  >
                     <defs>
+                      {/* CAD Blueprint Grid */}
+                      <pattern id="cadMinorGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" strokeWidth="0.6" />
+                      </pattern>
+                      <pattern id="cadMajorGrid" width="100" height="100" patternUnits="userSpaceOnUse">
+                        <rect width="100" height="100" fill="url(#cadMinorGrid)" />
+                        <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#cbd5e1" strokeWidth="0.9" />
+                      </pattern>
+
+                      {/* Cylindrical 3D Pipe Material Gradients */}
+                      <linearGradient id="pvcPipeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#94a3b8" />
+                        <stop offset="35%" stopColor="#e2e8f0" />
+                        <stop offset="70%" stopColor="#64748b" />
+                        <stop offset="100%" stopColor="#475569" />
+                      </linearGradient>
+                      <linearGradient id="hdpePipeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#475569" />
+                        <stop offset="30%" stopColor="#64748b" />
+                        <stop offset="75%" stopColor="#1e293b" />
+                        <stop offset="100%" stopColor="#0f172a" />
+                      </linearGradient>
+                      <linearGradient id="copperPipeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#d97706" />
+                        <stop offset="35%" stopColor="#fdba74" />
+                        <stop offset="75%" stopColor="#b45309" />
+                        <stop offset="100%" stopColor="#78350f" />
+                      </linearGradient>
+                      <linearGradient id="ironPipeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#6b7280" />
+                        <stop offset="35%" stopColor="#9ca3af" />
+                        <stop offset="75%" stopColor="#374151" />
+                        <stop offset="100%" stopColor="#1f2937" />
+                      </linearGradient>
+
+                      {/* Pressurized Fluid Cylindrical Gradient */}
+                      <linearGradient id="fluidCoreGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#0369a1" />
+                        <stop offset="22%" stopColor="#0ea5e9" />
+                        <stop offset="50%" stopColor="#38bdf8" />
+                        <stop offset="82%" stopColor="#0284c7" />
+                        <stop offset="100%" stopColor="#075985" />
+                      </linearGradient>
+
+                      {/* Flange Gradient */}
+                      <linearGradient id="flangeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#cbd5e1" />
+                        <stop offset="30%" stopColor="#f1f5f9" />
+                        <stop offset="70%" stopColor="#94a3b8" />
+                        <stop offset="100%" stopColor="#64748b" />
+                      </linearGradient>
+
+                      {/* Leak Glow & Strip Hotspot */}
                       <radialGradient id="leakDetectionGlow" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stopColor={leakColorShift} stopOpacity="0.75" />
-                        <stop offset="55%" stopColor="#e11d48" stopOpacity="0.3" />
+                        <stop offset="0%" stopColor={leakColorShift} stopOpacity="0.65" />
+                        <stop offset="55%" stopColor="#e11d48" stopOpacity="0.22" />
                         <stop offset="100%" stopColor="#e11d48" stopOpacity="0" />
                       </radialGradient>
                       <linearGradient id="stripHotspotGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -895,172 +1201,290 @@ export const InteractiveLabView: React.FC = () => {
                         <stop offset="50%" stopColor={leakColorShift} stopOpacity="0.95" />
                         <stop offset="100%" stopColor="#0284c7" stopOpacity="0" />
                       </linearGradient>
+
+                      <clipPath id="fluidCoreClip">
+                        <rect x={pipeStartX} y="126" width={pipeSpanW} height="92" />
+                      </clipPath>
                     </defs>
+
+                    {/* Subtle CAD Coordinate Grid */}
+                    <rect width="760" height="390" fill="url(#cadMajorGrid)" opacity="0.6" />
 
                     {/* External Rain Streaks */}
                     {externalRain > 0 && (
-                      <g opacity={externalRain / 100}>
-                        {[...Array(18)].map((_, i) => {
-                          const x = 40 + i * 36;
-                          const yOffset = (tick * 10 + i * 28) % 350;
+                      <g opacity={Math.min(0.85, externalRain / 100)}>
+                        {[...Array(22)].map((_, i) => {
+                          const x = 35 + i * 28;
+                          const yOffset = ((simTime * 220 + i * 31) % 390) - 20;
                           return (
                             <line
                               key={i}
                               x1={x}
                               y1={yOffset}
-                              x2={x - 4}
-                              y2={yOffset + 14}
+                              x2={x - 5}
+                              y2={yOffset + 16}
                               stroke="#0284c7"
                               strokeWidth="1.5"
-                              opacity="0.65"
+                              strokeLinecap="round"
+                              opacity="0.55"
                             />
                           );
                         })}
                       </g>
                     )}
 
-                    {/* Pressure Gauge Dial (Top Right) */}
-                    <g transform="translate(560, 30)">
-                      <circle cx="40" cy="40" r="32" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="2.5" />
-                      <circle cx="40" cy="40" r="28" fill="#ffffff" />
-                      <line x1="20" y1="40" x2="26" y2="40" stroke="#64748b" strokeWidth="1.5" />
-                      <line x1="40" y1="20" x2="40" y2="26" stroke="#64748b" strokeWidth="1.5" />
-                      <line x1="60" y1="40" x2="54" y2="40" stroke="#64748b" strokeWidth="1.5" />
-                      {(() => {
-                        const angle = -120 + (pressure / 8.0) * 240;
-                        const rad = (angle * Math.PI) / 180;
-                        const nx = 40 + Math.sin(rad) * 22;
-                        const ny = 40 - Math.cos(rad) * 22;
-                        return (
-                          <line x1="40" y1="40" x2={nx} y2={ny} stroke="#e11d48" strokeWidth="2.5" strokeLinecap="round" />
-                        );
-                      })()}
-                      <circle cx="40" cy="40" r="3" fill="#e11d48" />
-                      <text x="40" y="62" fill="#0f172a" fontSize="9" fontFamily="JetBrains Mono" textAnchor="middle" fontWeight="bold">
-                        {pressure.toFixed(1)} BAR
-                      </text>
-                    </g>
-
-                    {/* Upper Crown Strip (If Dual Mode Active) */}
-                    {dualStripMode && (
-                      <g>
-                        <rect
-                          x="90"
-                          y="105"
-                          width="420"
-                          height="7"
-                          rx="2"
-                          fill={crownWettingPercent > 10 ? '#0ea5e9' : '#eab308'}
-                          stroke="#b45309"
-                          strokeWidth="1"
-                        />
-                        <text x="100" y="98" fill="#b45309" fontSize="9" fontFamily="JetBrains Mono" fontWeight="bold">
-                          ▲ TOP CROWN STRIP (WEATHER SENSE: {crownResistanceKOhms} kΩ)
+                    {/* CAD Dimension Callout: 50 mm Nominal Bore (Left) */}
+                    {showCadDimensions && (
+                      <g stroke="#64748b" strokeWidth="1" fill="#475569" fontSize="9" fontFamily="JetBrains Mono">
+                        <line x1="28" y1="126" x2="28" y2="218" />
+                        <line x1="23" y1="126" x2="33" y2="126" />
+                        <line x1="23" y1="218" x2="33" y2="218" />
+                        <text
+                          x="20"
+                          y="172"
+                          textAnchor="middle"
+                          transform="rotate(-90 20 172)"
+                          stroke="none"
+                          fontWeight="600"
+                        >
+                          Ø 50 mm BORE
                         </text>
                       </g>
                     )}
 
-                    {/* Pipe Wall Upper */}
-                    <rect
-                      x="70"
-                      y="114"
-                      width="460"
-                      height="16"
-                      fill={pipeMaterial === 'PVC' ? '#64748b' : pipeMaterial === 'HDPE' ? '#334155' : '#92400e'}
-                      stroke="#475569"
-                      strokeWidth="1"
-                    />
+                    {/* Left & Right Bolted Coupling Flanges */}
+                    <g>
+                      {/* Left Flange */}
+                      <rect x="52" y="96" width="16" height="152" rx="3" fill="url(#flangeGrad)" stroke="#475569" strokeWidth="1.2" />
+                      <rect x="68" y="104" width="8" height="136" fill="#64748b" stroke="#334155" strokeWidth="1" />
+                      {[108, 134, 210, 236].map((by) => (
+                        <rect key={by} x="48" y={by - 3} width="24" height="6" rx="1.5" fill="#475569" />
+                      ))}
+                      {/* Right Flange */}
+                      <rect x="544" y="96" width="16" height="152" rx="3" fill="url(#flangeGrad)" stroke="#475569" strokeWidth="1.2" />
+                      <rect x="536" y="104" width="8" height="136" fill="#64748b" stroke="#334155" strokeWidth="1" />
+                      {[108, 134, 210, 236].map((by) => (
+                        <rect key={by} x="540" y={by - 3} width="24" height="6" rx="1.5" fill="#475569" />
+                      ))}
+                    </g>
 
-                    {/* Pressurized Fluid Core */}
-                    <rect x="70" y="130" width="460" height="90" fill="#0284c7" fillOpacity="0.82" />
-
-                    {/* Fluid Laminar Streamlines & Bubbles */}
-                    {flowRate > 0 && (
+                    {/* Upper Crown Sensor Strip */}
+                    {dualStripMode && (
                       <g>
-                        {[...Array(14)].map((_, i) => {
-                          const speed = flowRate / 10;
-                          const cx = 70 + ((tick * speed + i * 36) % 450);
-                          const cy = 142 + (i * 6) % 65;
-                          return (
-                            <circle key={i} cx={cx} cy={cy} r={2 + (i % 3)} fill="#e0f2fe" opacity="0.85" />
-                          );
-                        })}
+                        <rect
+                          x="96"
+                          y="99"
+                          width="420"
+                          height="7"
+                          rx="2"
+                          fill={crownWettingPercent > 10 ? '#0ea5e9' : '#eab308'}
+                          stroke="#a16207"
+                          strokeWidth="1"
+                        />
+                        <text x="100" y="88" fill="#92400e" fontSize="9.5" fontFamily="JetBrains Mono" fontWeight="bold">
+                          ▲ UPPER CROWN STRIP · {crownResistanceKOhms.toFixed(1)} kΩ
+                        </text>
+                        {/* Wire trace to MCU */}
+                        <polyline
+                          points="516,102 586,102 586,165 604,165"
+                          fill="none"
+                          stroke={crownWettingPercent > 10 ? '#0284c7' : '#d97706'}
+                          strokeWidth="1.5"
+                        />
                       </g>
                     )}
 
-                    {/* Pipe Wall Lower with Fissure */}
+                    {/* Upper Pipe Wall */}
                     <rect
-                      x="70"
-                      y="220"
-                      width="180"
-                      height="16"
-                      fill={pipeMaterial === 'PVC' ? '#64748b' : pipeMaterial === 'HDPE' ? '#334155' : '#92400e'}
-                      stroke="#475569"
-                      strokeWidth="1"
-                    />
-                    <rect
-                      x="270"
-                      y="220"
-                      width="260"
-                      height="16"
-                      fill={pipeMaterial === 'PVC' ? '#64748b' : pipeMaterial === 'HDPE' ? '#334155' : '#92400e'}
-                      stroke="#475569"
-                      strokeWidth="1"
+                      x={pipeStartX}
+                      y="108"
+                      width={pipeSpanW}
+                      height="18"
+                      fill={pipeGradId}
+                      stroke="#334155"
+                      strokeWidth="1.2"
+                      className="cursor-crosshair"
                     />
 
-                    {/* Fissure Gap with dynamic color-shift rim when leak detected */}
+                    {/* Pressurized Fluid Core */}
                     <rect
-                      x="250"
-                      y="220"
-                      width={Math.max(4, Math.min(20, crackSize / 20))}
-                      height="16"
+                      x={pipeStartX}
+                      y="126"
+                      width={pipeSpanW}
+                      height="92"
+                      fill="url(#fluidCoreGrad)"
+                      className="cursor-crosshair"
+                    />
+
+                    {/* Laminar Parabolic Velocity Streamlines & Flow Particles */}
+                    {showStreamlines && flowRate > 0 && (
+                      <g clipPath="url(#fluidCoreClip)">
+                        {[-34, -22, -11, 0, 11, 22, 34].map((offsetY, idx) => {
+                          const y = 172 + offsetY;
+                          const normR = Math.abs(offsetY) / 46;
+                          const parabolicFactor = Math.max(0.35, 1 - normR * normR * 0.72);
+                          const pxSpeed = (30 + flowRate * 1.9) * parabolicFactor;
+                          const dashOffset = -((simTime * pxSpeed) % 48);
+                          return (
+                            <g key={idx}>
+                              <line
+                                x1={pipeStartX}
+                                y1={y}
+                                x2={pipeEndX}
+                                y2={y}
+                                stroke="#bae6fd"
+                                strokeWidth={idx === 3 ? '1.6' : '1.1'}
+                                strokeDasharray="16 12"
+                                strokeDashoffset={dashOffset}
+                                opacity={0.45 + parabolicFactor * 0.35}
+                              />
+                              {/* Moving fluid tracer chevron/bubble */}
+                              {[0, 1, 2].map((bIdx) => {
+                                const bx =
+                                  pipeStartX + ((simTime * pxSpeed + idx * 53 + bIdx * 155) % pipeSpanW);
+                                return (
+                                  <circle
+                                    key={bIdx}
+                                    cx={bx}
+                                    cy={y}
+                                    r={idx === 3 ? 2.6 : 1.8}
+                                    fill="#f0f9ff"
+                                    opacity="0.85"
+                                  />
+                                );
+                              })}
+                            </g>
+                          );
+                        })}
+
+                        {/* Pressure-diversion streamline curving into fissure when leak is active */}
+                        {crackSize > 0 && showLeakVisuals && (
+                          <path
+                            d={`M ${leakX - 60} 172 Q ${leakX - 10} 182 ${leakX} 218`}
+                            fill="none"
+                            stroke="#fde047"
+                            strokeWidth="1.8"
+                            strokeDasharray="5 4"
+                            strokeDashoffset={-((simTime * (45 + pressure * 18)) % 18)}
+                            opacity="0.9"
+                          />
+                        )}
+                      </g>
+                    )}
+
+                    {/* Pipe Bore Centerline & Flow Readout */}
+                    <rect
+                      x="212"
+                      y="159"
+                      width="190"
+                      height="24"
+                      rx="4"
+                      fill="#0c4a6e"
+                      fillOpacity="0.65"
+                      stroke="#7dd3fc"
+                      strokeOpacity="0.45"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="307"
+                      y="175"
                       fill="#ffffff"
-                      stroke={classification.isAlert ? leakColorShift : crackSize > 0 ? '#e11d48' : '#475569'}
-                      strokeWidth={classification.isAlert ? '2.5' : '1.5'}
-                    />
+                      fontSize="11"
+                      fontFamily="JetBrains Mono"
+                      fontWeight="bold"
+                      textAnchor="middle"
+                    >
+                      {flowRate > 0 ? `FLOW: ${flowRate} L/min · ${pipeMaterial}` : 'STATIC COLUMN (0 L/min)'}
+                    </text>
 
-                    {/* ESCAPING LEAKAGE DROPLETS FALLING BY GRAVITY */}
-                    {crackSize > 0 && (
+                    {/* Lower Pipe Wall (Split around Fissure if crackSize > 0) */}
+                    {gapW > 0 ? (
+                      <>
+                        <rect
+                          x={pipeStartX}
+                          y="218"
+                          width={Math.max(0, leakX - gapW / 2 - pipeStartX)}
+                          height="18"
+                          fill={pipeGradId}
+                          stroke="#334155"
+                          strokeWidth="1.2"
+                          className="cursor-crosshair"
+                        />
+                        <rect
+                          x={leakX + gapW / 2}
+                          y="218"
+                          width={Math.max(0, pipeEndX - (leakX + gapW / 2))}
+                          height="18"
+                          fill={pipeGradId}
+                          stroke="#334155"
+                          strokeWidth="1.2"
+                          className="cursor-crosshair"
+                        />
+                        {/* Precision Fissure Channel */}
+                        <polygon
+                          points={`${leakX - gapW / 2},218 ${leakX + gapW / 2},218 ${leakX + gapW / 3},236 ${leakX - gapW / 3},236`}
+                          fill="#ffffff"
+                          stroke={classification.isAlert ? leakColorShift : '#e11d48'}
+                          strokeWidth="1.8"
+                        />
+                      </>
+                    ) : (
+                      <rect
+                        x={pipeStartX}
+                        y="218"
+                        width={pipeSpanW}
+                        height="18"
+                        fill={pipeGradId}
+                        stroke="#334155"
+                        strokeWidth="1.2"
+                        className="cursor-crosshair"
+                      />
+                    )}
+
+                    {/* Escaping Leakage Jet, Falling Droplets & Meniscus Puddle */}
+                    {crackSize > 0 && showLeakVisuals && (
                       <g>
-                        {[...Array(6)].map((_, i) => {
-                          const dropY = 236 + ((tick * 5 + i * 14) % 22);
+                        {/* Hydrostatic spray cone */}
+                        <polygon
+                          points={`${leakX - 2},235 ${leakX + 2},235 ${leakX + Math.min(18, 4 + crackSize / 25)},246 ${leakX - Math.min(18, 4 + crackSize / 25)},246`}
+                          fill={classification.isAlert ? leakColorShift : '#0284c7'}
+                          fillOpacity="0.32"
+                        />
+
+                        {/* Gravity-accelerated falling droplets */}
+                        {[...Array(7)].map((_, i) => {
+                          const fallSpeed = 1.6 + pressure * 0.35;
+                          const frac = (simTime * fallSpeed + i / 7) % 1;
+                          const dropY = 235 + frac * 13;
+                          const spreadX = Math.sin(i * 2.1) * Math.min(8, crackSize / 65);
                           return (
                             <circle
                               key={i}
-                              cx={255 + (i % 3) * 2}
+                              cx={leakX + spreadX}
                               cy={dropY}
-                              r={3 + (crackSize / 180)}
+                              r={2.2 + crackSize / 200}
                               fill={classification.isAlert ? leakColorShift : '#0284c7'}
-                              opacity="0.9"
+                              opacity={0.95 - frac * 0.2}
                             />
                           );
                         })}
 
-                        {/* Liquid puddle on lower sensor strip */}
+                        {/* Expanding fluid meniscus on lower invert strip */}
                         <ellipse
-                          cx="260"
-                          cy="248"
-                          rx={Math.min(55, 14 + crackSize / 8)}
-                          ry="4"
+                          cx={leakX}
+                          cy="246"
+                          rx={Math.min(68, 16 + crackSize / 7 + Math.sin(simTime * 3) * 2)}
+                          ry="4.5"
                           fill={classification.isAlert ? leakColorShift : '#0284c7'}
                           opacity="0.85"
                         />
-                        {/* Electrical Bridge Spark Glow */}
-                        <circle
-                          cx="260"
-                          cy="248"
-                          r={classification.isAlert ? 14 + colorOsc * 6 : 12}
-                          fill={classification.isAlert ? leakColorShift : '#0284c7'}
-                          fillOpacity={classification.isAlert ? 0.3 : 0.22}
-                        />
-                        <line x1="248" y1="246" x2="272" y2="250" stroke="#0f172a" strokeWidth="1.5" />
                       </g>
                     )}
 
-                    {/* LOWER INVERT SENSOR STRIP (PRIMARY SEEPORA DETECTOR) */}
+                    {/* LOWER INVERT SENSOR STRIP (PRIMARY DETECTOR) */}
                     <rect
-                      x="90"
-                      y="240"
+                      x="96"
+                      y="241"
                       width="420"
                       height="9"
                       rx="2"
@@ -1069,12 +1493,12 @@ export const InteractiveLabView: React.FC = () => {
                       strokeWidth={classification.isAlert ? '1.8' : '1'}
                     />
 
-                    {/* Dynamic Color-Shift Hotspot Overlay on Sensor Strip at Leak Location */}
-                    {classification.isAlert && (
+                    {/* Hotspot Gradient on Strip Centered at Leak */}
+                    {classification.isAlert && showSensorPulses && (
                       <rect
-                        x="185"
-                        y="239"
-                        width="150"
+                        x={Math.max(96, leakX - 75)}
+                        y="240"
+                        width={Math.min(516, leakX + 75) - Math.max(96, leakX - 75)}
                         height="11"
                         rx="3"
                         fill="url(#stripHotspotGrad)"
@@ -1082,135 +1506,364 @@ export const InteractiveLabView: React.FC = () => {
                       />
                     )}
 
-                    {/* Interdigitated Grid Lines */}
-                    <g stroke="#78350f" strokeWidth="1">
+                    {/* Interdigitated Comb Grid Lines */}
+                    <g stroke="#78350f" strokeWidth="0.9" opacity="0.8">
                       {[...Array(21)].map((_, i) => (
-                        <line key={i} x1={100 + i * 20} y1="242" x2={100 + i * 20} y2="247" />
+                        <line key={i} x1={106 + i * 20} y1="243" x2={106 + i * 20} y2="248" />
                       ))}
                     </g>
 
+                    {/* Wire Trace from Invert Strip to ESP8266 Node */}
+                    <polyline
+                      points="516,245 604,245"
+                      fill="none"
+                      stroke={classification.isAlert ? '#e11d48' : '#0284c7'}
+                      strokeWidth="1.8"
+                    />
+
                     {/* DYNAMIC PULSE & COLOR-SHIFT BEACON AT DETECTED LEAK LOCATION */}
-                    {classification.isAlert && (
+                    {classification.isAlert && showSensorPulses && (
                       <g>
-                        {/* Ambient radial glow centered at leak detection contact */}
                         <circle
-                          cx="260"
-                          cy="244"
-                          r={38 + colorOsc * 10}
+                          cx={leakX}
+                          cy="245"
+                          r={36 + colorOsc * 9}
                           fill="url(#leakDetectionGlow)"
                         />
-
-                        {/* Expanding concentric radar pulse ring A */}
                         <circle
-                          cx="260"
-                          cy="244"
-                          r={10 + pulsePhaseA * (isCriticalLeak ? 44 : 34)}
+                          cx={leakX}
+                          cy="245"
+                          r={8 + pulsePhaseA * (isCriticalLeak ? 42 : 32)}
                           fill="none"
                           stroke={leakColorShift}
-                          strokeWidth={2.5 * (1 - pulsePhaseA * 0.6)}
+                          strokeWidth={2.4 * (1 - pulsePhaseA * 0.6)}
                           opacity={Math.max(0, 1 - pulsePhaseA)}
                         />
-
-                        {/* Expanding concentric radar pulse ring B */}
                         <circle
-                          cx="260"
-                          cy="244"
-                          r={10 + pulsePhaseB * (isCriticalLeak ? 44 : 34)}
+                          cx={leakX}
+                          cy="245"
+                          r={8 + pulsePhaseB * (isCriticalLeak ? 42 : 32)}
                           fill="none"
                           stroke="#e11d48"
-                          strokeWidth={2 * (1 - pulsePhaseB * 0.6)}
+                          strokeWidth={1.8 * (1 - pulsePhaseB * 0.6)}
                           opacity={Math.max(0, 1 - pulsePhaseB)}
                         />
-
-                        {/* Fissure origin pulse ring */}
                         <circle
-                          cx="258"
-                          cy="228"
-                          r={8 + pulsePhaseA * 22}
+                          cx={leakX}
+                          cy="245"
+                          r={8 + pulsePhaseC * (isCriticalLeak ? 42 : 32)}
+                          fill="none"
+                          stroke="#0284c7"
+                          strokeWidth={1.4 * (1 - pulsePhaseC * 0.6)}
+                          opacity={Math.max(0, 0.85 - pulsePhaseC)}
+                        />
+
+                        {/* Crisp Callout Leader & Instrument Badge */}
+                        <polyline
+                          points={`${leakX},252 ${leakX},272 ${badgeCenterX},284`}
                           fill="none"
                           stroke={leakColorShift}
                           strokeWidth="1.5"
-                          opacity={Math.max(0, 0.9 - pulsePhaseA)}
+                          strokeDasharray="3 2"
                         />
-
-                        {/* On-canvas callout badge pointing to leak location */}
-                        <line x1="260" y1="252" x2="260" y2="278" stroke={leakColorShift} strokeWidth="1.5" strokeDasharray="3 2" />
                         <rect
-                          x="165"
-                          y="278"
-                          width="190"
-                          height="24"
+                          x={badgeCenterX - 102}
+                          y="284"
+                          width="204"
+                          height="26"
                           rx="6"
                           fill="#ffffff"
                           stroke={leakColorShift}
-                          strokeWidth="1.8"
+                          strokeWidth="1.6"
                         />
-                        <circle cx="179" cy="290" r="4" fill={leakColorShift} />
-                        <text x="190" y="293.5" fill="#0f172a" fontSize="9.5" fontFamily="JetBrains Mono" fontWeight="bold">
-                          {isCriticalLeak ? 'BURST DETECTED' : 'LEAK DETECTED'} · {invertResistanceKOhms}kΩ
+                        <circle cx={badgeCenterX - 88} cy="297" r="4" fill={leakColorShift} />
+                        <text
+                          x={badgeCenterX - 78}
+                          y="300.5"
+                          fill="#0f172a"
+                          fontSize="9.5"
+                          fontFamily="JetBrains Mono"
+                          fontWeight="bold"
+                        >
+                          {isCriticalLeak ? 'BURST DETECTED' : 'LEAK DETECTED'} · {invertResistanceKOhms.toFixed(1)}kΩ
                         </text>
                       </g>
                     )}
 
-                    <text x="100" y="326" fill={classification.isAlert ? leakColorShift : '#b45309'} fontSize="9" fontFamily="JetBrains Mono" fontWeight="bold">
-                      ▼ PRIMARY INVERT STRIP (IMPEDANCE: {invertResistanceKOhms} kΩ · ADC: {invertVoltage}V)
+                    {/* Lower Strip Dimension & Telemetry Label (Non-overlapping below callout) */}
+                    <text
+                      x="100"
+                      y="338"
+                      fill={classification.isAlert ? '#be123c' : '#92400e'}
+                      fontSize="9.5"
+                      fontFamily="JetBrains Mono"
+                      fontWeight="bold"
+                    >
+                      ▼ LOWER INVERT STRIP (Z: {invertResistanceKOhms.toFixed(1)} kΩ · ADC: {invertVoltage.toFixed(2)} V)
                     </text>
 
-                    {/* Flow text inside pipe */}
-                    <text x="210" y="180" fill="#ffffff" fontSize="12" fontFamily="JetBrains Mono" fontWeight="bold">
-                      {flowRate > 0 ? `FLOW: ${flowRate} L/min (${pipeMaterial})` : 'STAGNANT HYDRAULIC CORE'}
-                    </text>
+                    {/* Calibrated Bourdon Pressure Gauge (Top Right) */}
+                    <g transform="translate(624, 24)">
+                      <circle cx="52" cy="52" r="44" fill="#e2e8f0" stroke="#64748b" strokeWidth="2.5" />
+                      <circle cx="52" cy="52" r="39" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
+                      {/* Safe / High / Burst arc */}
+                      <path
+                        d="M 22 70 A 34 34 0 0 1 82 70"
+                        fill="none"
+                        stroke="#e2e8f0"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                      />
+                      {/* Gauge ticks 0..8 */}
+                      {[0, 2, 4, 6, 8].map((val) => {
+                        const a = ((-125 + (val / 8) * 250) * Math.PI) / 180;
+                        const x1 = 52 + Math.sin(a) * 29;
+                        const y1 = 52 - Math.cos(a) * 29;
+                        const x2 = 52 + Math.sin(a) * 35;
+                        const y2 = 52 - Math.cos(a) * 35;
+                        const lx = 52 + Math.sin(a) * 21;
+                        const ly = 52 - Math.cos(a) * 21;
+                        return (
+                          <g key={val}>
+                            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#475569" strokeWidth="1.5" />
+                            <text
+                              x={lx}
+                              y={ly + 3}
+                              fontSize="7"
+                              fontFamily="JetBrains Mono"
+                              fill="#475569"
+                              textAnchor="middle"
+                            >
+                              {val}
+                            </text>
+                          </g>
+                        );
+                      })}
+                      {/* Needle */}
+                      {(() => {
+                        const angle = -125 + (pressure / 8.0) * 250;
+                        const rad = (angle * Math.PI) / 180;
+                        const nx = 52 + Math.sin(rad) * 30;
+                        const ny = 52 - Math.cos(rad) * 30;
+                        return (
+                          <line
+                            x1="52"
+                            y1="52"
+                            x2={nx}
+                            y2={ny}
+                            stroke="#e11d48"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                          />
+                        );
+                      })()}
+                      <circle cx="52" cy="52" r="4" fill="#0f172a" />
+                      <text
+                        x="52"
+                        y="79"
+                        fill="#0f172a"
+                        fontSize="9.5"
+                        fontFamily="JetBrains Mono"
+                        textAnchor="middle"
+                        fontWeight="bold"
+                      >
+                        {pressure.toFixed(1)} BAR
+                      </text>
+                    </g>
+
+                    {/* ESP8266 Microcontroller & Voltage Divider Module (Bottom Right) */}
+                    <g transform="translate(604, 148)">
+                      <rect
+                        x="0"
+                        y="0"
+                        width="136"
+                        height="122"
+                        rx="8"
+                        fill="#ffffff"
+                        stroke="#cbd5e1"
+                        strokeWidth="1.5"
+                      />
+                      <rect x="0" y="0" width="136" height="24" rx="8" fill="#0f172a" />
+                      <rect x="0" y="16" width="136" height="8" fill="#0f172a" />
+                      <text
+                        x="10"
+                        y="16"
+                        fill="#ffffff"
+                        fontSize="9"
+                        fontFamily="JetBrains Mono"
+                        fontWeight="bold"
+                      >
+                        ESP8266 NODE_01
+                      </text>
+                      {/* Status LED */}
+                      <circle
+                        cx="122"
+                        cy="12"
+                        r="3.5"
+                        fill={classification.isAlert ? '#f43f5e' : '#10b981'}
+                      />
+
+                      <text x="10" y="42" fill="#475569" fontSize="8.5" fontFamily="JetBrains Mono">
+                        CROWN (D1): {crownResistanceKOhms.toFixed(1)} kΩ
+                      </text>
+                      <text x="10" y="60" fill="#0284c7" fontSize="8.5" fontFamily="JetBrains Mono" fontWeight="bold">
+                        INVERT (A0): {invertResistanceKOhms.toFixed(1)} kΩ
+                      </text>
+                      <text x="10" y="78" fill="#0f172a" fontSize="8.5" fontFamily="JetBrains Mono">
+                        ADC SENSE: {invertVoltage.toFixed(2)} V
+                      </text>
+
+                      <rect
+                        x="10"
+                        y="90"
+                        width="116"
+                        height="22"
+                        rx="4"
+                        fill={classification.isAlert ? '#fff1f2' : '#ecfdf5'}
+                        stroke={classification.isAlert ? '#fda4af' : '#a7f3d0'}
+                      />
+                      <text
+                        x="68"
+                        y="104"
+                        fill={classification.isAlert ? '#be123c' : '#047857'}
+                        fontSize="8.5"
+                        fontFamily="JetBrains Mono"
+                        fontWeight="bold"
+                        textAnchor="middle"
+                      >
+                        {classification.isAlert ? 'ALARM: TRIGGERED' : 'STATE: NOMINAL'}
+                      </text>
+                    </g>
                   </svg>
                 </div>
               ) : (
-                /* VIEW 2: Radial Cross-Section View (End-on Circle) */
-                <div className="relative w-full h-[320px] sm:h-[350px] flex items-center justify-center bg-slate-50 rounded-xl border border-slate-200">
-                  <svg viewBox="0 0 500 350" className="w-full h-full select-none" xmlns="http://www.w3.org/2000/svg">
+                /* VIEW 2: Formal Radial Cross-Section View */
+                <div className="relative w-full h-[340px] sm:h-[380px] flex items-center justify-center bg-[#FAFBFD] rounded-lg border border-slate-200 overflow-hidden">
+                  <svg
+                    viewBox="0 0 560 380"
+                    className="w-full h-full select-none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
                     <defs>
+                      <pattern id="radialGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" strokeWidth="0.6" />
+                      </pattern>
+                      <radialGradient id="crossSectionCoreGrad" cx="45%" cy="40%" r="60%">
+                        <stop offset="0%" stopColor="#38bdf8" />
+                        <stop offset="65%" stopColor="#0284c7" />
+                        <stop offset="100%" stopColor="#0369a1" />
+                      </radialGradient>
                       <radialGradient id="crossSectionLeakGlow" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stopColor={leakColorShift} stopOpacity="0.75" />
+                        <stop offset="0%" stopColor={leakColorShift} stopOpacity="0.7" />
                         <stop offset="100%" stopColor="#e11d48" stopOpacity="0" />
                       </radialGradient>
                     </defs>
-                    <g transform="translate(250, 160)">
-                      {/* Outer Pipe Circumference */}
-                      <circle cx="0" cy="0" r="100" fill="#475569" stroke="#334155" strokeWidth="4" />
-                      {/* Inner Fluid Core */}
-                      <circle cx="0" cy="0" r="86" fill="#0284c7" fillOpacity="0.85" stroke="#bae6fd" strokeWidth="1.5" />
 
-                      {/* Top Crown Strip */}
-                      {dualStripMode && (
-                        <rect x="-35" y="-108" width="70" height="7" rx="2" fill={crownWettingPercent > 10 ? '#0ea5e9' : '#eab308'} stroke="#b45309" />
+                    <rect width="560" height="380" fill="url(#radialGrid)" opacity="0.65" />
+
+                    <g transform="translate(280, 175)">
+                      {/* Protractor Reference Ring & Cardinal Crosshairs */}
+                      {showCadDimensions && (
+                        <g stroke="#cbd5e1" strokeWidth="1">
+                          <circle cx="0" cy="0" r="132" fill="none" strokeDasharray="3 3" />
+                          <line x1="-145" y1="0" x2="145" y2="0" strokeDasharray="4 4" />
+                          <line x1="0" y1="-145" x2="0" y2="145" strokeDasharray="4 4" />
+                          <text x="0" y="-140" fill="#64748b" fontSize="8.5" fontFamily="JetBrains Mono" textAnchor="middle" stroke="none">
+                            0° CROWN
+                          </text>
+                          <text x="150" y="3" fill="#64748b" fontSize="8.5" fontFamily="JetBrains Mono" textAnchor="start" stroke="none">
+                            90°
+                          </text>
+                          <text x="-150" y="3" fill="#64748b" fontSize="8.5" fontFamily="JetBrains Mono" textAnchor="end" stroke="none">
+                            270°
+                          </text>
+                        </g>
                       )}
 
-                      {/* Bottom Invert Strip at 6 o'clock with dynamic color shift on leak detection */}
+                      {/* Outer Pipe Wall Ring */}
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="102"
+                        fill={pipeMaterial === 'COPPER' ? '#b45309' : pipeMaterial === 'HDPE' ? '#1e293b' : '#475569'}
+                        stroke="#334155"
+                        strokeWidth="3"
+                      />
+
+                      {/* Pressurized Inner Fluid Core */}
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="84"
+                        fill="url(#crossSectionCoreGrad)"
+                        stroke="#bae6fd"
+                        strokeWidth="1.5"
+                      />
+
+                      {/* Internal Swirl / Axial Flow Vortex Particles */}
+                      {showStreamlines && flowRate > 0 && (
+                        <g>
+                          {[...Array(10)].map((_, i) => {
+                            const rRing = 25 + (i % 4) * 14;
+                            const theta = simTime * (1.2 + flowRate / 30) * (i % 2 === 0 ? 1 : -0.6) + i * 0.9;
+                            const px = Math.cos(theta) * rRing;
+                            const py = Math.sin(theta) * rRing;
+                            return (
+                              <circle
+                                key={i}
+                                cx={px}
+                                cy={py}
+                                r={2.2 + (i % 2)}
+                                fill="#e0f2fe"
+                                opacity="0.8"
+                              />
+                            );
+                          })}
+                        </g>
+                      )}
+
+                      {/* Top Crown Strip (12 o'clock) */}
+                      {dualStripMode && (
+                        <rect
+                          x="-36"
+                          y="-111"
+                          width="72"
+                          height="8"
+                          rx="2"
+                          fill={crownWettingPercent > 10 ? '#0ea5e9' : '#eab308'}
+                          stroke="#a16207"
+                          strokeWidth="1"
+                        />
+                      )}
+
+                      {/* Bottom Invert Strip (6 o'clock) */}
                       <rect
-                        x="-40"
-                        y="101"
-                        width="80"
+                        x="-42"
+                        y="103"
+                        width="84"
                         height="9"
                         rx="2"
                         fill={classification.isAlert ? leakColorShift : invertWettingPercent > 10 ? '#0ea5e9' : '#f59e0b'}
-                        stroke={classification.isAlert ? '#0f172a' : '#b45309'}
-                        strokeWidth={classification.isAlert ? '1.5' : '1'}
+                        stroke={classification.isAlert ? '#0f172a' : '#a16207'}
+                        strokeWidth={classification.isAlert ? '1.6' : '1'}
                       />
 
-                      {/* Dynamic Pulse & Glow at Invert Detection Location (0, 105) */}
-                      {classification.isAlert && (
+                      {/* Dynamic Pulse & Glow at Invert Detection Location (0, 107) */}
+                      {classification.isAlert && showSensorPulses && (
                         <g>
-                          <circle cx="0" cy="105" r={28 + colorOsc * 8} fill="url(#crossSectionLeakGlow)" />
+                          <circle cx="0" cy="107" r={28 + colorOsc * 8} fill="url(#crossSectionLeakGlow)" />
                           <circle
                             cx="0"
-                            cy="105"
+                            cy="107"
                             r={10 + pulsePhaseA * (isCriticalLeak ? 38 : 28)}
                             fill="none"
                             stroke={leakColorShift}
-                            strokeWidth="2"
+                            strokeWidth="2.2"
                             opacity={Math.max(0, 1 - pulsePhaseA)}
                           />
                           <circle
                             cx="0"
-                            cy="105"
+                            cy="107"
                             r={10 + pulsePhaseB * (isCriticalLeak ? 38 : 28)}
                             fill="none"
                             stroke="#e11d48"
@@ -1220,18 +1873,23 @@ export const InteractiveLabView: React.FC = () => {
                         </g>
                       )}
 
-                      {/* Movable Crack Point on Pipe Circumference */}
+                      {/* Dynamic Circumferential Fissure & Gravity Film Flow to 6 o'clock Invert */}
                       {(() => {
-                        const rad = ((crackSize > 0 ? 140 : 180) * Math.PI) / 180;
-                        const cx = Math.sin(rad) * 94;
-                        const cy = -Math.cos(rad) * 94;
+                        const effectiveAngle = crackSize > 0 ? leakAngularPos : 180;
+                        const rad = (effectiveAngle * Math.PI) / 180;
+                        const fx = Math.sin(rad) * 93;
+                        const fy = -Math.cos(rad) * 93;
+                        const arcX = Math.sin(rad) * 107;
+                        const arcY = -Math.cos(rad) * 107;
+                        // Gravity flows clockwise if angle <= 180, counter-clockwise if angle > 180
+                        const sweepFlag = effectiveAngle <= 180 ? 1 : 0;
+
                         return (
                           <g>
-                            {/* Pulse at circumferential fracture site */}
-                            {classification.isAlert && (
+                            {classification.isAlert && showSensorPulses && (
                               <circle
-                                cx={cx}
-                                cy={cy}
+                                cx={fx}
+                                cy={fy}
                                 r={6 + pulsePhaseA * 22}
                                 fill="none"
                                 stroke={leakColorShift}
@@ -1240,34 +1898,55 @@ export const InteractiveLabView: React.FC = () => {
                               />
                             )}
                             <circle
-                              cx={cx}
-                              cy={cy}
-                              r={crackSize > 0 ? 6 : 3}
+                              cx={fx}
+                              cy={fy}
+                              r={crackSize > 0 ? 6.5 : 3}
                               fill={classification.isAlert ? leakColorShift : crackSize > 0 ? '#e11d48' : '#94a3b8'}
+                              stroke="#ffffff"
+                              strokeWidth="1.2"
                             />
-                            {crackSize > 0 && (
+                            {crackSize > 0 && showLeakVisuals && (
                               <g>
-                                {/* Gravity arc path from crack down to 6 o'clock invert */}
+                                {/* Curved gravity-driven exterior film arc down to 6 o'clock (0, 107) */}
                                 <path
-                                  d={`M ${cx} ${cy} A 104 104 0 0 1 0 104`}
+                                  d={`M ${arcX} ${arcY} A 107 107 0 0 ${sweepFlag} 0 107`}
                                   fill="none"
                                   stroke={classification.isAlert ? leakColorShift : '#0284c7'}
-                                  strokeWidth="2.5"
-                                  strokeDasharray="4 3"
-                                  strokeDashoffset={-tick * 1.5}
+                                  strokeWidth="3"
+                                  strokeDasharray="6 4"
+                                  strokeDashoffset={-((simTime * (40 + pressure * 12)) % 20)}
+                                  strokeLinecap="round"
                                 />
+                                {/* Sliding droplet bead traveling from fissure angle to 180° */}
+                                {[0, 0.5].map((phaseOffset, idx) => {
+                                  const tBead = (simTime * 0.75 + phaseOffset) % 1;
+                                  const beadDeg = effectiveAngle + (180 - effectiveAngle) * tBead;
+                                  const beadRad = (beadDeg * Math.PI) / 180;
+                                  return (
+                                    <circle
+                                      key={idx}
+                                      cx={Math.sin(beadRad) * 107}
+                                      cy={-Math.cos(beadRad) * 107}
+                                      r="3.2"
+                                      fill="#0284c7"
+                                      stroke="#ffffff"
+                                      strokeWidth="0.8"
+                                    />
+                                  );
+                                })}
+
                                 <text
-                                  x="10"
-                                  y="135"
-                                  fill={classification.isAlert ? leakColorShift : '#0284c7'}
+                                  x="0"
+                                  y="152"
+                                  fill={classification.isAlert ? '#be123c' : '#0284c7'}
                                   fontSize="10"
                                   fontFamily="JetBrains Mono"
-                                  fontWeight={classification.isAlert ? 'bold' : 'normal'}
+                                  fontWeight="bold"
                                   textAnchor="middle"
                                 >
                                   {classification.isAlert
-                                    ? `● LEAK DETECTED AT INVERT (${invertResistanceKOhms} kΩ)`
-                                    : 'Gravity Path → Invert Accumulation'}
+                                    ? `● GRAVITY DRAIN TO INVERT · LEAK DETECTED (${invertResistanceKOhms.toFixed(1)} kΩ)`
+                                    : 'Gravity Accumulation → 6 o’clock Invert Strip'}
                                 </text>
                               </g>
                             )}
@@ -1275,11 +1954,26 @@ export const InteractiveLabView: React.FC = () => {
                         );
                       })()}
 
-                      <text x="0" y="5" fill="#ffffff" fontSize="11" fontFamily="JetBrains Mono" textAnchor="middle" fontWeight="bold">
-                        50 mm DIA
+                      <text
+                        x="0"
+                        y="-2"
+                        fill="#ffffff"
+                        fontSize="12"
+                        fontFamily="JetBrains Mono"
+                        textAnchor="middle"
+                        fontWeight="bold"
+                      >
+                        Ø 50 mm BORE
                       </text>
-                      <text x="0" y="20" fill="#e0f2fe" fontSize="9" fontFamily="JetBrains Mono" textAnchor="middle">
-                        {pipeMaterial} PIPE
+                      <text
+                        x="0"
+                        y="16"
+                        fill="#e0f2fe"
+                        fontSize="9.5"
+                        fontFamily="JetBrains Mono"
+                        textAnchor="middle"
+                      >
+                        {pipeMaterial} · {pressure.toFixed(1)} bar
                       </text>
                     </g>
                   </svg>
@@ -1289,54 +1983,58 @@ export const InteractiveLabView: React.FC = () => {
 
             {/* Real-Time Quantitative Diagnostic Gauges */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
                 <div className="text-[11px] font-mono font-semibold text-slate-500 uppercase tracking-wider">
                   Volumetric Water Loss
                 </div>
                 <div className="text-2xl font-mono font-bold text-slate-900 tabular-nums">
-                  {leakRateLPerHour} <span className="text-xs font-normal text-slate-500">L/hour</span>
+                  {leakRateLPerHour}
+                  <span className="text-xs font-normal text-slate-500 ml-1.5">L/hour</span>
                 </div>
-                <div className="text-[11px] text-slate-500 font-mono">
-                  Annual Impact: {annualLossM3} m³ wasted
+                <div className="text-xs text-slate-500 font-mono tabular-nums">
+                  Projected Annual: {annualLossM3} m³
                 </div>
               </div>
 
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
                 <div className="text-[11px] font-mono font-semibold text-blue-700 uppercase tracking-wider">
-                  Lower Invert Impedance (Z)
+                  Lower Invert Impedance
                 </div>
                 <div className="text-2xl font-mono font-bold text-blue-600 tabular-nums">
-                  {invertResistanceKOhms} <span className="text-xs font-normal text-slate-500">kΩ</span>
+                  {invertResistanceKOhms.toFixed(1)}
+                  <span className="text-xs font-normal text-slate-500 ml-1.5">kΩ</span>
                 </div>
-                <div className="text-[11px] text-slate-500 font-mono">
-                  ADC Pin: {invertVoltage} V / 3.30 V
+                <div className="text-xs text-slate-500 font-mono tabular-nums">
+                  ADC Pin: {invertVoltage.toFixed(2)} V / 3.30 V
                 </div>
               </div>
 
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-1">
+              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
                 <div className="text-[11px] font-mono font-semibold text-amber-700 uppercase tracking-wider">
                   Upper Crown Impedance
                 </div>
                 <div className="text-2xl font-mono font-bold text-amber-600 tabular-nums">
-                  {crownResistanceKOhms} <span className="text-xs font-normal text-slate-500">kΩ</span>
+                  {crownResistanceKOhms.toFixed(1)}
+                  <span className="text-xs font-normal text-slate-500 ml-1.5">kΩ</span>
                 </div>
-                <div className="text-[11px] text-slate-500 font-mono">
-                  Rain Wetting: {crownWettingPercent}%
+                <div className="text-xs text-slate-500 font-mono tabular-nums">
+                  Surface Wetting: {crownWettingPercent}%
                 </div>
               </div>
             </div>
 
             {/* Oscilloscope Rolling Chart (Visual Signal Trace) */}
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-2">
+            <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-mono">
                 <span className="text-slate-800 font-bold flex items-center gap-2">
                   <Activity className="w-3.5 h-3.5 text-blue-600" />
                   <span>ADC Sense Voltage vs. Time (Rolling Trace)</span>
                 </span>
-                <span className="text-rose-600 font-semibold text-[11px]">Threshold = 2.00 V</span>
+                <span className="text-rose-600 font-semibold text-xs tabular-nums">
+                  Trip Threshold = 2.00 V
+                </span>
               </div>
               <div className="h-20 w-full bg-slate-50 rounded-lg p-2 border border-slate-200 flex items-end gap-1 relative overflow-hidden">
-                {/* Horizontal threshold reference line */}
                 <div className="absolute top-[39%] left-0 right-0 border-b border-rose-400 border-dashed z-0" />
                 {Array.from({ length: 20 }).map((_, slotIdx) => {
                   const offset = 20 - chartHistory.length;
@@ -1356,8 +2054,7 @@ export const InteractiveLabView: React.FC = () => {
                   return (
                     <div
                       key={slotIdx}
-                      className="flex-1 flex flex-col justify-end items-center relative z-10"
-                      style={{ height: '100%' }}
+                      className="flex-1 h-full flex flex-col justify-end items-center relative z-10"
                     >
                       <div
                         className={`w-full rounded-t transition-all duration-300 ${
@@ -1369,37 +2066,40 @@ export const InteractiveLabView: React.FC = () => {
                   );
                 })}
               </div>
-              <div className="flex justify-between text-[10px] font-mono text-slate-500">
+              <div className="flex justify-between text-[11px] font-mono text-slate-500 tabular-nums">
                 <span>Buffer: {chartHistory.length}/20 samples</span>
                 <span>
-                  Current: {invertVoltage} V ({classification.isAlert ? 'ALARM ON' : 'SAFE'})
+                  Current: {invertVoltage.toFixed(2)} V ({classification.isAlert ? 'ALARM ON' : 'SAFE'})
                 </span>
-                <span>{isSimPlaying ? `Streaming @ ${simSpeed.toFixed(2)}x` : 'Trace Paused'}</span>
+                <span>{isSimPlaying ? `Streaming @ ${simSpeed.toFixed(2)}×` : 'Trace Paused'}</span>
               </div>
             </div>
 
-            {/* Judge Evaluation Panel: Why SEEPORA is Superior */}
-            <div className="bg-blue-50/50 p-5 rounded-2xl border border-blue-200 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-700 uppercase tracking-wider">
+            {/* Engineering Architecture Highlights */}
+            <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold text-slate-800">
                 <Award className="w-4 h-4 text-amber-600" />
-                <span>Judge Scoring Rubric Highlights</span>
+                <span>Core Engineering Validation</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-700">
-                <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1 shadow-xs">
-                  <strong className="text-slate-900 block">1. Overcomes Acoustic Physics Limit</strong>
-                  <p className="text-slate-600 text-[11px] leading-relaxed">
-                    Municipal acoustic listeners rely on sound vibration, which drops by 47× in PVC/HDPE. SEEPORA measures direct electrolytic conductance, achieving 100% detection regardless of pipe material.
+                <div className="p-3.5 bg-white rounded-lg border border-slate-200 space-y-1">
+                  <strong className="text-slate-900 block">
+                    01. Material-Independent Detection
+                  </strong>
+                  <p className="text-slate-600 leading-relaxed">
+                    Acoustic loggers suffer 47× signal attenuation in PVC and HDPE lines. SEEPORA senses direct electrolytic conductance, performing identically on plastic and metallic conduits.
                   </p>
                 </div>
-                <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1 shadow-xs">
-                  <strong className="text-slate-900 block">2. Frugal Cost Viability (₹600 Node)</strong>
-                  <p className="text-slate-600 text-[11px] leading-relaxed">
-                    Commercial municipal correlators cost ₹3,00,000+. SEEPORA uses off-the-shelf ESP8266 + FC-37 strips procurable in local Indian markets for ₹600, making building-wide safety affordable for schools.
+                <div className="p-3.5 bg-white rounded-lg border border-slate-200 space-y-1">
+                  <strong className="text-slate-900 block">
+                    02. Dual-Strip Rain Rejection (₹600 Node)
+                  </strong>
+                  <p className="text-slate-600 leading-relaxed">
+                    Comparing the upper crown strip against the 6 o’clock invert strip isolates external weather condensation from internal pressurized leaks using off-the-shelf ESP8266 hardware.
                   </p>
                 </div>
               </div>
             </div>
-
           </div>
         </div>
       </div>

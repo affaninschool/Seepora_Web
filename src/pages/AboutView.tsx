@@ -42,7 +42,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onTabChange }) => {
           About Project SEEPORA
         </h1>
         <p className="text-base text-slate-600 leading-relaxed">
-          SEEPORA was conceived, designed, and prototyped by high school student Affan Adil under the mentorship of Sandip Dutta at Delhi Public School, R.K. Puram, as an entry for the Seva First Innovation Challenge.
+          SEEPORA was conceived, designed, and prototyped by high school student Affan Adil under the guidance of Principal Sandip Dutta at PM Shri Jawahar Navodaya Vidyalaya, as an entry for the Seva First Innovation Challenge.
         </p>
       </div>
 
@@ -65,7 +65,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onTabChange }) => {
                   </h2>
                   <div className="text-xs sm:text-sm font-medium text-slate-600 flex items-center gap-1.5 mt-0.5">
                     <Building className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Delhi Public School, R.K. Puram</span>
+                    <span>PM Shri Jawahar Navodaya Vidyalaya</span>
                   </div>
                   <div className="text-xs text-slate-500 font-mono">
                     Class 11 · Science & Engineering Stream
@@ -95,12 +95,12 @@ export const AboutView: React.FC<AboutViewProps> = ({ onTabChange }) => {
           </div>
 
           <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-            <span>Location: New Delhi, India</span>
+            <span>Location: India</span>
             <span className="font-mono text-blue-600 font-semibold">Lead Author</span>
           </div>
         </section>
 
-        {/* Faculty Mentor: Sandip Dutta */}
+        {/* Principal & Head of the Institute: Sandip Dutta */}
         <section className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col justify-between space-y-6">
           <div className="space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5">
@@ -110,24 +110,24 @@ export const AboutView: React.FC<AboutViewProps> = ({ onTabChange }) => {
                 </div>
                 <div>
                   <div className="text-xs font-mono font-bold text-slate-500 uppercase tracking-wider">
-                    Faculty Mentor & Scientific Advisor
+                    Principal & Head of the Institute
                   </div>
                   <h2 className="text-2xl font-bold text-slate-900">
                     Sandip Dutta
                   </h2>
                   <div className="text-xs sm:text-sm font-semibold text-blue-700 mt-0.5">
-                    Head of Applied Sciences & Faculty Mentor
+                    Principal (Head of the Institute)
                   </div>
                   <div className="text-xs text-slate-600 flex items-center gap-1.5 mt-0.5">
                     <Building className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Department of Science & Innovation, Delhi Public School, R.K. Puram</span>
+                    <span>PM Shri Jawahar Navodaya Vidyalaya</span>
                   </div>
                 </div>
               </div>
             </div>
 
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Sandip Dutta supervises student research at Delhi Public School, R.K. Puram, guiding students in rigorous scientific methodologies, experimental controls, error propagation analysis, and ethical lab bench instrumentation.
+              Sandip Dutta serves as the Principal and Head of the Institute at PM Shri Jawahar Navodaya Vidyalaya, guiding students in rigorous scientific methodologies, experimental controls, error propagation analysis, and ethical lab bench instrumentation.
             </p>
 
             <div className="space-y-2 pt-2">
@@ -150,8 +150,8 @@ export const AboutView: React.FC<AboutViewProps> = ({ onTabChange }) => {
           </div>
 
           <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-            <span>Faculty Advisor</span>
-            <span className="font-mono text-slate-700 font-semibold">Institutional Mentor</span>
+            <span>Head of the Institute</span>
+            <span className="font-mono text-slate-700 font-semibold">Principal</span>
           </div>
         </section>
       </div>
@@ -185,10 +185,10 @@ export const AboutView: React.FC<AboutViewProps> = ({ onTabChange }) => {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-blue-800/80 text-xs text-slate-300">
           <div>
-            <strong>Affan Adil</strong> · Class 11, Delhi Public School, R.K. Puram
+            <strong>Affan Adil</strong> · Class 11, PM Shri Jawahar Navodaya Vidyalaya
           </div>
           <div>
-            Faculty Mentor: <strong>Sandip Dutta</strong>, Head of Applied Sciences
+            Head of Institute: <strong>Sandip Dutta</strong>, Principal
           </div>
         </div>
       </section>
@@ -203,7 +203,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onTabChange }) => {
             Student Engineering Contributors
           </h3>
           <p className="text-xs text-slate-500">
-            Fellow students at Delhi Public School, R.K. Puram, who assisted during laboratory rig assembly and data collection.
+            Fellow students at PM Shri Jawahar Navodaya Vidyalaya, who assisted during laboratory rig assembly and data collection.
           </p>
         </div>
 

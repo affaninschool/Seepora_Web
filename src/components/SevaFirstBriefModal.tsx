@@ -87,14 +87,14 @@ export const SevaFirstBriefModal: React.FC<SevaFirstBriefModalProps> = ({ isOpen
                 Student Innovator
               </span>
               <strong className="text-slate-900 font-bold">Affan Adil</strong>
-              <p className="text-slate-500 text-[11px]">Class 11, Delhi Public School</p>
+              <p className="text-slate-500 text-[11px]">Class 11, PM Shri JNV</p>
             </div>
             <div>
               <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block">
-                Faculty Mentor
+                Head of the Institute
               </span>
               <strong className="text-slate-900 font-bold">Sandip Dutta</strong>
-              <p className="text-slate-500 text-[11px]">Head of Applied Sciences, DPS</p>
+              <p className="text-slate-500 text-[11px]">Principal, PM Shri Jawahar Navodaya Vidyalaya</p>
             </div>
             <div>
               <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block">
@@ -116,7 +116,7 @@ export const SevaFirstBriefModal: React.FC<SevaFirstBriefModalProps> = ({ isOpen
             </p>
             <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-950 space-y-2">
               <strong className="font-bold text-amber-900 block text-sm">
-                The Real DPS R.K. Puram Corridor Trigger (In Affan Adil's Words):
+                The Real School Corridor Trigger (In Affan Adil's Words):
               </strong>
               <blockquote className="italic text-slate-700 border-l-2 border-amber-500 pl-3 leading-relaxed">
                 "{PROJECT_METADATA.author.quote}"
@@ -215,7 +215,7 @@ export const SevaFirstBriefModal: React.FC<SevaFirstBriefModalProps> = ({ isOpen
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <span className="text-slate-500 font-mono block text-[10px] uppercase">Pilot Location</span>
                 <strong className="text-slate-900 text-xs">Main Academic Riser Wall</strong>
-                <p className="text-slate-500 text-[11px]">DPS R.K. Puram Senior Wing</p>
+                <p className="text-slate-500 text-[11px]">PM Shri Jawahar Navodaya Vidyalaya</p>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <span className="text-slate-500 font-mono block text-[10px] uppercase">Direct Beneficiaries</span>
@@ -223,9 +223,9 @@ export const SevaFirstBriefModal: React.FC<SevaFirstBriefModalProps> = ({ isOpen
                 <p className="text-slate-500 text-[11px]">Daily drinking cooler access</p>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <span className="text-slate-500 font-mono block text-[10px] uppercase">Scientific Governance</span>
+                <span className="text-slate-500 font-mono block text-[10px] uppercase">Institutional Head</span>
                 <strong className="text-slate-900 text-xs">Sandip Dutta</strong>
-                <p className="text-slate-500 text-[11px]">Dept. of Science & Innovation</p>
+                <p className="text-slate-500 text-[11px]">Principal · Head of Institute</p>
               </div>
             </div>
           </div>
@@ -237,7 +237,7 @@ export const SevaFirstBriefModal: React.FC<SevaFirstBriefModalProps> = ({ isOpen
               <span>Scientific Disclosure & Integrity Statement</span>
             </div>
             <p className="leading-relaxed">
-              SEEPORA is built under strict academic ethics supervised by mentor Sandip Dutta. The physical strip detects surface electrolytic wetting and impedance collapse. It does not measure internal water velocity or pressure gradients. For outdoor deployment exposed to rain, an overhanging drip cowl or dual crown-invert differential classification is engineered to prevent false alarms.
+              SEEPORA is built under strict academic ethics supervised by Principal Sandip Dutta. The physical strip detects surface electrolytic wetting and impedance collapse. It does not measure internal water velocity or pressure gradients. For outdoor deployment exposed to rain, an overhanging drip cowl or dual crown-invert differential classification is engineered to prevent false alarms.
             </p>
           </div>
         </div>
