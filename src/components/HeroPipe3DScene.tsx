@@ -2,273 +2,299 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Droplet, RotateCcw, ShieldCheck, Move3d } from 'lucide-react';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import {
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  RotateCcw,
+  Droplet,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  Maximize2,
+  Minimize2,
+  ChevronDown,
+  ChevronUp,
+  AlertTriangle,
+  Building2,
+  Activity,
+  ScanLine
+} from 'lucide-react';
+import {
+  BUILDING_FLOORS,
+  CINEMATIC_STAGES,
+  HeroViewMode,
+  PipelineSectionId
+} from './hero3d/types';
+import { createProceduralTextureSet } from './hero3d/textures';
+import { buildNabannaBuilding } from './hero3d/NabannaBuildingBuilder';
+import { buildPipeNetwork } from './hero3d/PipeNetworkBuilder';
 
-// Module-scoped reusable objects to guarantee zero GC allocations in render loop
-const _tmpColorA = new THREE.Color();
-const _tmpColorB = new THREE.Color();
+// Module-scoped scratch vectors & colors (zero per-frame allocations)
+const _desiredCamPos = new THREE.Vector3();
+const _desiredTarget = new THREE.Vector3();
+const _dayBgColor = new THREE.Color(0xd7e7f5);
+const _xrayBgColor = new THREE.Color(0x0b1628);
+const _daySkyTint = new THREE.Color(0xffffff);
+const _xraySkyTint = new THREE.Color(0x132642);
 
-function createCartoonGradientMap(): THREE.DataTexture {
-  const shades = new Uint8Array([100, 170, 228, 255]);
-  const tex = new THREE.DataTexture(shades, 4, 1, THREE.RedFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createContactShadowTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 124);
-    grad.addColorStop(0, 'rgba(15, 23, 42, 0.28)');
-    grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.11)');
-    grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createSkyDomeTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 32;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.0, '#bae6fd'); // Soft bright cartoon sky top
-    grad.addColorStop(0.38, '#e0f2fe');
-    grad.addColorStop(0.52, '#f1f5f9'); // Horizon studio mist
-    grad.addColorStop(1.0, '#cbd5e1');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 32, 512);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createLabFloorTexture(maxAniso: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Subtle tile checkerboard tint
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillRect(256, 256, 256, 256);
-
-    // Fine engineering grid lines
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 2;
-    for (let i = 0; i <= 512; i += 64) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 512);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(512, i);
-      ctx.stroke();
-    }
-
-    // Major tile seam
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(0, 0, 512, 512);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 8);
-  tex.anisotropy = maxAniso;
-  return tex;
-}
-
-function createWallChartTexture(maxAniso: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 512, 256);
-
-    // Header bar
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, 512, 42);
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 18px monospace';
-    ctx.fillText('SEEPORA LAB BENCH · IMPEDANCE MONITOR', 20, 27);
-
-    // Subtle grid
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1.5;
-    for (let x = 24; x < 488; x += 36) {
-      ctx.beginPath();
-      ctx.moveTo(x, 60);
-      ctx.lineTo(x, 224);
-      ctx.stroke();
-    }
-    for (let y = 60; y <= 224; y += 32) {
-      ctx.beginPath();
-      ctx.moveTo(24, y);
-      ctx.lineTo(488, y);
-      ctx.stroke();
-    }
-
-    // Cartoon blue decay curve
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(30, 82);
-    ctx.lineTo(180, 84);
-    ctx.bezierCurveTo(230, 86, 240, 196, 300, 198);
-    ctx.lineTo(480, 200);
-    ctx.stroke();
-
-    // Threshold dashed line
-    ctx.setLineDash([8, 6]);
-    ctx.strokeStyle = '#e11d48';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(24, 152);
-    ctx.lineTo(488, 152);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = maxAniso;
-  return tex;
-}
-
-function createRaindropSensorSleeveTexture(
-  isWet: boolean,
-  maxAniso: number
-): THREE.CanvasTexture {
-  // High-resolution transparent flexible PCB film covered with fine interdigitated sensor lines
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, 1024, 512);
-
-    // Subtle translucent polyimide/film substrate so flowing pipe water remains clearly visible inside
-    ctx.fillStyle = isWet ? 'rgba(14, 165, 233, 0.14)' : 'rgba(254, 243, 199, 0.16)';
-    ctx.fillRect(0, 0, 1024, 512);
-
-    // Note on CylinderGeometry UV:
-    // U (0..1024) wraps around the circumference of the pipe!
-    // V (0..512) runs along the FULL axial length of the pipe!
-    const traceColorA = isWet ? '#0284c7' : '#d97706';
-    const traceColorB = isWet ? '#f43f5e' : '#eab308';
-    const railColor = isWet ? '#0369a1' : '#b45309';
-
-    // Fine circumferential & longitudinal interdigitated raindrop-sensor lines across the ENTIRE pipe
-    const numCols = 32; // around circumference
-    const colW = 1024 / numCols;
-
-    for (let c = 0; c < numCols; c++) {
-      const xCenter = c * colW + colW * 0.5;
-      const isBus = c % 4 === 0;
-
-      if (isBus) {
-        // Fine continuous longitudinal spine trace along the full pipe length
-        ctx.strokeStyle = railColor;
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(xCenter, 8);
-        ctx.lineTo(xCenter, 504);
-        ctx.stroke();
-      } else {
-        // Interlocking fine horizontal comb trace lines (classic FC-37 raindrop sensor pattern)
-        const dir = c % 2 === 0 ? 1 : -1;
-        ctx.strokeStyle = c % 2 === 0 ? traceColorA : traceColorB;
-        ctx.lineWidth = 2.2;
-        for (let y = 14; y <= 498; y += 16) {
-          ctx.beginPath();
-          ctx.moveTo(xCenter - colW * 0.42 * dir, y);
-          ctx.lineTo(xCenter + colW * 0.42 * dir, y);
-          ctx.stroke();
-        }
-      }
-    }
-
-    // Subtle fine ring dividers at regular axial intervals along the pipe
-    ctx.strokeStyle = isWet ? 'rgba(2, 132, 199, 0.45)' : 'rgba(180, 83, 9, 0.35)';
-    ctx.lineWidth = 1.6;
-    for (let y = 24; y < 500; y += 96) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(1024, y);
-      ctx.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = maxAniso;
-  return tex;
-}
-
-function createTeardropGeometry(): THREE.LatheGeometry {
-  const pts: THREE.Vector2[] = [];
-  const steps = 16;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const y = (t - 0.35) * 0.26;
-    const r = Math.sin(t * Math.PI) * (1 - t * 0.52) * 0.1;
-    pts.push(new THREE.Vector2(Math.max(0.001, r), y));
-  }
-  const geo = new THREE.LatheGeometry(pts, 18);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-function addInkOutline(
-  parent: THREE.Object3D,
-  geometry: THREE.BufferGeometry,
-  outlineMaterial: THREE.Material,
-  scaleFactor = 1.05
-): THREE.Mesh {
-  const outline = new THREE.Mesh(geometry, outlineMaterial);
-  outline.scale.setScalar(scaleFactor);
-  outline.castShadow = false;
-  outline.receiveShadow = false;
-  parent.add(outline);
-  return outline;
+interface SimLiveRefs {
+  autoTourPlaying: boolean;
+  cinematicOrbit: boolean;
+  stageIndex: number;
+  stageElapsed: number;
+  viewMode: HeroViewMode;
+  selectedFloor: number | null;
+  activeSection: PipelineSectionId;
+  leakActive: boolean;
+  sensorContacted: boolean;
+  signalTravelling: boolean;
+  showSensors: boolean;
+  cameraTransitionActive: boolean;
 }
 
 export const HeroPipe3DScene: React.FC = () => {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [leakActive, setLeakActive] = useState<boolean>(true);
-  const [contextLost, setContextLost] = useState<boolean>(false);
-  const leakActiveRef = useRef<boolean>(true);
-  const resetCameraFnRef = useRef<(() => void) | null>(null);
 
+  // Interactive Digital Twin State
+  const [sceneReady, setSceneReady] = useState<boolean>(false);
+  const [contextLost, setContextLost] = useState<boolean>(false);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
+  const [cinematicOrbit, setCinematicOrbit] = useState<boolean>(false);
+  const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
+  const [hudExpanded, setHudExpanded] = useState<boolean>(true);
+
+  const [autoTourPlaying, setAutoTourPlaying] = useState<boolean>(true);
+  const [stageIndex, setStageIndex] = useState<number>(0);
+  const [stageProgressPct, setStageProgressPct] = useState<number>(0);
+  const [viewMode, setViewMode] = useState<HeroViewMode>('building');
+  const [selectedFloor, setSelectedFloor] = useState<number | null>(null);
+  const [activeSection, setActiveSection] = useState<PipelineSectionId>('all');
+  const [leakActive, setLeakActive] = useState<boolean>(false);
+  const [sensorContacted, setSensorContacted] = useState<boolean>(false);
+  const [signalTravelling, setSignalTravelling] = useState<boolean>(false);
+  const [showSensors, setShowSensors] = useState<boolean>(true);
+
+  // Mutable live refs consumed synchronously inside the Three.js tick loop
+  const liveRef = useRef<SimLiveRefs>({
+    autoTourPlaying: true,
+    cinematicOrbit: false,
+    stageIndex: 0,
+    stageElapsed: 0,
+    viewMode: 'building',
+    selectedFloor: null,
+    activeSection: 'all',
+    leakActive: false,
+    sensorContacted: false,
+    signalTravelling: false,
+    showSensors: true,
+    cameraTransitionActive: true
+  });
+
+  // Sync manual UI state changes into liveRef
   useEffect(() => {
-    leakActiveRef.current = leakActive;
-  }, [leakActive]);
+    liveRef.current.autoTourPlaying = autoTourPlaying;
+    liveRef.current.cinematicOrbit = cinematicOrbit;
+    liveRef.current.viewMode = viewMode;
+    liveRef.current.selectedFloor = selectedFloor;
+    liveRef.current.activeSection = activeSection;
+    liveRef.current.leakActive = leakActive;
+    liveRef.current.sensorContacted = sensorContacted;
+    liveRef.current.signalTravelling = signalTravelling;
+    liveRef.current.showSensors = showSensors;
+  }, [
+    autoTourPlaying,
+    cinematicOrbit,
+    viewMode,
+    selectedFloor,
+    activeSection,
+    leakActive,
+    sensorContacted,
+    signalTravelling,
+    showSensors
+  ]);
+
+  // Apply a specific cinematic stage (1..9) cleanly
+  const applyStage = (idx: number, keepPlaying: boolean) => {
+    const safeIdx = ((idx % CINEMATIC_STAGES.length) + CINEMATIC_STAGES.length) % CINEMATIC_STAGES.length;
+    const st = CINEMATIC_STAGES[safeIdx];
+    liveRef.current.stageIndex = safeIdx;
+    liveRef.current.stageElapsed = 0;
+    liveRef.current.cameraTransitionActive = true;
+    liveRef.current.autoTourPlaying = keepPlaying;
+    liveRef.current.cinematicOrbit = false;
+    _desiredCamPos.set(...st.cameraPos);
+    _desiredTarget.set(...st.targetPos);
+
+    setStageIndex(safeIdx);
+    setAutoTourPlaying(keepPlaying);
+    setCinematicOrbit(false);
+    setViewMode(st.recommendedView);
+    setSelectedFloor(st.recommendedFloor);
+    setLeakActive(st.leakTriggered);
+    setSensorContacted(st.sensorActive);
+    setSignalTravelling(st.signalTravelling);
+    setStageProgressPct(Math.round(((safeIdx + 1) / CINEMATIC_STAGES.length) * 100));
+  };
+
+  // Switch cleanly to Cinematic Building View (solid Nabanna Bhavan + smooth architectural orbit)
+  const handleSelectCinematicBuilding = () => {
+    clearLeakTimers();
+    setAutoTourPlaying(false);
+    setCinematicOrbit(true);
+    setViewMode('building');
+    setSelectedFloor(null);
+    liveRef.current.autoTourPlaying = false;
+    liveRef.current.cinematicOrbit = true;
+    liveRef.current.viewMode = 'building';
+    liveRef.current.selectedFloor = null;
+    liveRef.current.cameraTransitionActive = true;
+    _desiredCamPos.set(13.8, 8.8, 15.6);
+    _desiredTarget.set(0, 5.2, 0.2);
+  };
+
+  // Switch cleanly to Pipe X-Ray View (translucent blueprint building shell exposing full 6F pipes)
+  const handleSelectPipeXray = () => {
+    setAutoTourPlaying(false);
+    setCinematicOrbit(false);
+    setViewMode('plumbing');
+    liveRef.current.autoTourPlaying = false;
+    liveRef.current.cinematicOrbit = false;
+    liveRef.current.viewMode = 'plumbing';
+    liveRef.current.cameraTransitionActive = true;
+    if (selectedFloor === null) {
+      _desiredCamPos.set(6.4, 6.2, 10.4);
+      _desiredTarget.set(0.2, 5.2, 1.1);
+    } else {
+      const fl = BUILDING_FLOORS.find((f) => f.floor === selectedFloor) ?? BUILDING_FLOORS[2];
+      _desiredCamPos.set(2.4, fl.pipeCenterY + 0.45, 5.2);
+      _desiredTarget.set(0.2, fl.pipeCenterY - 0.1, 1.35);
+    }
+  };
+
+  // Focus camera smoothly on a chosen building floor
+  const handleSelectFloor = (floorNum: number | null) => {
+    setAutoTourPlaying(false);
+    setCinematicOrbit(false);
+    liveRef.current.autoTourPlaying = false;
+    liveRef.current.cinematicOrbit = false;
+    setSelectedFloor(floorNum);
+    liveRef.current.selectedFloor = floorNum;
+    liveRef.current.cameraTransitionActive = true;
+
+    if (floorNum === null) {
+      _desiredCamPos.set(11.8, 7.8, 13.8);
+      _desiredTarget.set(0, 5.2, 0.4);
+    } else {
+      const fl = BUILDING_FLOORS.find((f) => f.floor === floorNum) ?? BUILDING_FLOORS[2];
+      setViewMode('plumbing');
+      liveRef.current.viewMode = 'plumbing';
+      _desiredCamPos.set(2.4, fl.pipeCenterY + 0.45, 5.2);
+      _desiredTarget.set(0.2, fl.pipeCenterY - 0.1, 1.35);
+    }
+  };
+
+  // Toggle manual simulated leakage sequence (Leak -> Sensor Contact -> Signal Alert)
+  const leakTimersRef = useRef<number[]>([]);
+  const clearLeakTimers = () => {
+    leakTimersRef.current.forEach((id) => window.clearTimeout(id));
+    leakTimersRef.current = [];
+  };
+
+  const handleToggleManualLeak = () => {
+    clearLeakTimers();
+    setAutoTourPlaying(false);
+    setCinematicOrbit(false);
+    liveRef.current.autoTourPlaying = false;
+    liveRef.current.cinematicOrbit = false;
+
+    if (leakActive) {
+      setLeakActive(false);
+      setSensorContacted(false);
+      setSignalTravelling(false);
+      liveRef.current.leakActive = false;
+      liveRef.current.sensorContacted = false;
+      liveRef.current.signalTravelling = false;
+    } else {
+      setViewMode('plumbing');
+      setSelectedFloor(3);
+      setShowSensors(true);
+      setLeakActive(true);
+      setSensorContacted(false);
+      setSignalTravelling(false);
+      liveRef.current.viewMode = 'plumbing';
+      liveRef.current.selectedFloor = 3;
+      liveRef.current.showSensors = true;
+      liveRef.current.leakActive = true;
+      liveRef.current.cameraTransitionActive = true;
+      _desiredCamPos.set(2.35, 5.22, 3.35);
+      _desiredTarget.set(1.25, 4.92, 1.35);
+
+      const t1 = window.setTimeout(() => {
+        setSensorContacted(true);
+        liveRef.current.sensorContacted = true;
+      }, 950);
+      const t2 = window.setTimeout(() => {
+        setSignalTravelling(true);
+        liveRef.current.signalTravelling = true;
+      }, 1750);
+      leakTimersRef.current.push(t1, t2);
+    }
+  };
+
+  const handleResetView = () => {
+    clearLeakTimers();
+    applyStage(0, true);
+  };
+
+  // Toggle Fullscreen (uses browser Fullscreen API when permitted, seamlessly falling back to full-viewport CSS mode)
+  const toggleFullscreen = () => {
+    const next = !isExpanded;
+    setIsExpanded(next);
+    if (next) {
+      try {
+        rootRef.current?.requestFullscreen?.()?.catch?.(() => {
+          // Graceful CSS full-viewport fallback when embedded iframe restricts native fullscreen
+        });
+      } catch {
+        // Fallback handled via isExpanded CSS fixed inset-0
+      }
+    } else if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
+  // Keep CSS fullscreen state synced with native browser fullscreen exit (e.g., Esc key)
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) {
+        setIsExpanded((prev) => (prev ? false : prev));
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isExpanded) {
+        setIsExpanded(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isExpanded]);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    // Software-WebGL detection
+    // Software-WebGL detection (GPU renderer string)
     const isSoftwareGl = (() => {
       try {
         const probeCanvas = document.createElement('canvas');
@@ -288,14 +314,15 @@ export const HeroPipe3DScene: React.FC = () => {
     const height = Math.max(320, container.clientHeight);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xe6f2ff);
-    scene.fog = new THREE.FogExp2(0xe6f2ff, 0.045);
+    scene.background = new THREE.Color(0xd7e7f5);
+    scene.fog = new THREE.FogExp2(0xd7e7f5, 0.0155);
 
-    const defaultCamPos = new THREE.Vector3(3.15, 1.85, 4.5);
-    const defaultTarget = new THREE.Vector3(0, -0.08, 0);
+    const initStage = CINEMATIC_STAGES[0];
+    _desiredCamPos.set(...initStage.cameraPos);
+    _desiredTarget.set(...initStage.targetPos);
 
-    const camera = new THREE.PerspectiveCamera(39, width / height, 0.1, 80);
-    camera.position.copy(defaultCamPos);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.15, 160);
+    camera.position.set(...initStage.cameraPos);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -308,8 +335,9 @@ export const HeroPipe3DScene: React.FC = () => {
       return;
     }
 
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    const pixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.75);
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
@@ -323,602 +351,117 @@ export const HeroPipe3DScene: React.FC = () => {
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-    // Studio reflection environment
+    // Procedural Studio / Architectural IBL Environment
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     pmremGenerator.dispose();
 
-    // Interactive OrbitControls — full drag & zoom above lab floor
+    // Controls
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(defaultTarget);
-    controls.enablePan = false;
+    controls.target.set(...initStage.targetPos);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.065;
-    controls.minDistance = 2.6;
-    controls.maxDistance = 7.6;
-    controls.minPolarAngle = 0.22;
-    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 0.9;
+    controls.maxDistance = 32;
+    controls.maxPolarAngle = Math.PI * 0.49;
 
-    let cameraResetting = false;
+    // Cancel scripted camera transition or cinematic turntable immediately when user interacts
     const onControlStart = () => {
-      cameraResetting = false;
+      liveRef.current.cameraTransitionActive = false;
+      if (liveRef.current.autoTourPlaying) {
+        liveRef.current.autoTourPlaying = false;
+        setAutoTourPlaying(false);
+      }
+      if (liveRef.current.cinematicOrbit) {
+        liveRef.current.cinematicOrbit = false;
+        setCinematicOrbit(false);
+      }
     };
     controls.addEventListener('start', onControlStart);
 
-    resetCameraFnRef.current = () => {
-      cameraResetting = true;
-    };
-
-    // 3-Point Warm/Cool Studio Lighting
-    const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x94a3b8, 1.15);
+    // Three-Point Architectural Daylight Rig
+    const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x64748b, 0.85);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.85);
-    keyLight.position.set(4.5, 6.5, 4.2);
-    keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 20;
-    keyLight.shadow.camera.left = -5;
-    keyLight.shadow.camera.right = 5;
-    keyLight.shadow.camera.top = 5;
-    keyLight.shadow.camera.bottom = -5;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
-    scene.add(keyLight);
+    const sunKey = new THREE.DirectionalLight(0xfff4e0, 2.35);
+    sunKey.position.set(16, 24, 15);
+    sunKey.target.position.set(0, 4, 0);
+    scene.add(sunKey.target);
+    sunKey.castShadow = !isSoftwareGl;
+    sunKey.shadow.mapSize.set(2048, 2048);
+    sunKey.shadow.camera.near = 2;
+    sunKey.shadow.camera.far = 64;
+    sunKey.shadow.camera.left = -15;
+    sunKey.shadow.camera.right = 15;
+    sunKey.shadow.camera.top = 18;
+    sunKey.shadow.camera.bottom = -6;
+    sunKey.shadow.bias = -0.0004;
+    sunKey.shadow.normalBias = 0.02;
+    scene.add(sunKey);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
-    rimLight.position.set(-4.5, 3.2, -4.2);
-    scene.add(rimLight);
+    const coolRim = new THREE.DirectionalLight(0x7dd3fc, 0.85);
+    coolRim.position.set(-14, 12, -14);
+    scene.add(coolRim);
 
-    // Disposable tracking
-    const geometries: THREE.BufferGeometry[] = [];
-    const materials: THREE.Material[] = [];
-    const textures: THREE.Texture[] = [];
+    // Procedural Textures & Builders
+    const textures = createProceduralTextureSet(maxAniso);
 
-    const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
-      geometries.push(g);
-      return g;
-    };
-    const trackMat = <T extends THREE.Material>(m: T): T => {
-      materials.push(m);
-      return m;
-    };
-    const trackTex = <T extends THREE.Texture>(t: T): T => {
-      textures.push(t);
-      return t;
-    };
-
-    const toonGradient = trackTex(createCartoonGradientMap());
-    const shadowTex = trackTex(createContactShadowTexture());
-    const skyTex = trackTex(createSkyDomeTexture());
-    const floorTex = trackTex(createLabFloorTexture(maxAniso));
-    const chartTex = trackTex(createWallChartTexture(maxAniso));
-    const sensorDryTex = trackTex(createRaindropSensorSleeveTexture(false, maxAniso));
-    const sensorWetTex = trackTex(createRaindropSensorSleeveTexture(true, maxAniso));
-
-    const inkMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0x1e293b,
-        side: THREE.BackSide
-      })
-    );
-
-    // Materials
-    const benchMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonGradient })
-    );
-    const benchEdgeMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0x94a3b8, gradientMap: toonGradient })
-    );
-    const wallMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0xe2e8f0, gradientMap: toonGradient })
-    );
-    const wallTrimMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0x64748b, gradientMap: toonGradient })
-    );
-    const cradleMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0x475569, gradientMap: toonGradient })
-    );
-    const pipeOuterMat = trackMat(
-      new THREE.MeshPhysicalMaterial({
-        color: 0x93c5fd,
-        roughness: 0.16,
-        metalness: 0.04,
-        transparent: true,
-        opacity: 0.34,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.1,
-        depthWrite: false
-      })
-    );
-    const pipeCoreWaterMat = trackMat(
-      new THREE.MeshToonMaterial({
-        color: 0x0ea5e9,
-        gradientMap: toonGradient,
-        transparent: true,
-        opacity: 0.85
-      })
-    );
-    const sensorSleeveDryMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        map: sensorDryTex,
-        transparent: true,
-        opacity: 0.96,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1
-      })
-    );
-    const sensorSleeveWetMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        map: sensorWetTex,
-        transparent: true,
-        opacity: 0.98,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1
-      })
-    );
-    const flangeMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0x2563eb, gradientMap: toonGradient })
-    );
-    const boltMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0xf8fafc, gradientMap: toonGradient })
-    );
-    const valveRedMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0xf43f5e, gradientMap: toonGradient })
-    );
-    const brassStemMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0xf59e0b, gradientMap: toonGradient })
-    );
-    const nodeBoxMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0x1e293b, gradientMap: toonGradient })
-    );
-    const nodeScreenMat = trackMat(
-      new THREE.MeshBasicMaterial({ color: 0x0f172a })
-    );
-    const ledMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
-    const wireMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0xf97316, gradientMap: toonGradient })
-    );
-    const bubbleMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0xe0f2fe, gradientMap: toonGradient })
-    );
-    const dropletMat = trackMat(
-      new THREE.MeshToonMaterial({ color: 0x0284c7, gradientMap: toonGradient })
-    );
-    const puddleMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0x0ea5e9,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false
-      })
-    );
-    const splashRingMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xf43f5e,
-        transparent: true,
-        opacity: 0.85,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      })
-    );
-
-    const groundY = -1.22;
-
-    // ---------------------------------------------------------
-    // 1. FULL 3D SIMULATION BACKGROUND (Sky Dome, Tiled Lab Floor, Back Utility Wall, Monitor & Riser Pipes)
-    // ---------------------------------------------------------
-    const skyDome = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(28, 32, 24)),
-      trackMat(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false }))
-    );
+    // Sky Dome
+    const skyGeo = new THREE.SphereGeometry(75, 24, 16);
+    const skyMat = new THREE.MeshBasicMaterial({
+      map: textures.skyDomeMap,
+      side: THREE.BackSide,
+      fog: false
+    });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
     scene.add(skyDome);
 
-    // Wide tiled laboratory floor
-    const floorMesh = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(22, 64)),
-      trackMat(
-        new THREE.MeshStandardMaterial({
-          map: floorTex,
-          roughness: 0.85,
-          metalness: 0.05
-        })
-      )
-    );
-    floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.position.y = groundY - 0.16;
-    floorMesh.receiveShadow = true;
-    scene.add(floorMesh);
+    const building = buildNabannaBuilding(textures, isSoftwareGl);
+    scene.add(building.group);
 
-    // Raised Cartoon Lab Workbench Island under the Pipe Rig
-    const benchTop = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(5.1, 0.16, 2.5)),
-      benchMat
-    );
-    benchTop.position.set(0, groundY - 0.08, 0);
-    benchTop.receiveShadow = true;
-    addInkOutline(benchTop, benchTop.geometry, inkMat, 1.018);
-    scene.add(benchTop);
+    const pipeNetwork = buildPipeNetwork(textures, isSoftwareGl);
+    scene.add(pipeNetwork.group);
 
-    const benchTrim = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(5.2, 0.06, 2.6)),
-      benchEdgeMat
-    );
-    benchTrim.position.set(0, groundY - 0.14, 0);
-    scene.add(benchTrim);
-
-    // Soft contact shadow directly under pipe supports
-    const contactPlane = new THREE.Mesh(
-      trackGeo(new THREE.PlaneGeometry(4.6, 2.1)),
-      trackMat(
-        new THREE.MeshBasicMaterial({
-          map: shadowTex,
-          transparent: true,
-          depthWrite: false,
-          opacity: 0.45
-        })
-      )
-    );
-    contactPlane.rotation.x = -Math.PI / 2;
-    contactPlane.position.y = groundY + 0.005;
-    scene.add(contactPlane);
-
-    // Background Utility Studio Wall & Lab Props (behind the workbench at z = -3.1)
-    const backdropGroup = new THREE.Group();
-    backdropGroup.position.set(0, groundY - 0.16, -3.2);
-    scene.add(backdropGroup);
-
-    const backWall = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(10.5, 4.2, 0.24)),
-      wallMat
-    );
-    backWall.position.set(0, 2.1, 0);
-    backWall.receiveShadow = true;
-    backdropGroup.add(backWall);
-
-    // Baseboard trim
-    const baseboard = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(10.5, 0.22, 0.28)),
-      wallTrimMat
-    );
-    baseboard.position.set(0, 0.11, 0.02);
-    backdropGroup.add(baseboard);
-
-    // Wall-mounted Cartoon Impedance Diagnostic Screen on back wall
-    const boardFrame = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(3.2, 1.65, 0.12)),
-      nodeBoxMat
-    );
-    boardFrame.position.set(0, 2.25, 0.14);
-    addInkOutline(boardFrame, boardFrame.geometry, inkMat, 1.03);
-    backdropGroup.add(boardFrame);
-
-    const boardFace = new THREE.Mesh(
-      trackGeo(new THREE.PlaneGeometry(2.96, 1.44)),
-      trackMat(new THREE.MeshBasicMaterial({ map: chartTex }))
-    );
-    boardFace.position.set(0, 2.25, 0.205);
-    backdropGroup.add(boardFace);
-
-    // Cartoon Background Vertical Supply Risers on Left & Right of Wall
-    const riserGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 4.1, 16));
-    const riserBandGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 16));
-    [-3.4, 3.4].forEach((rx) => {
-      const riser = new THREE.Mesh(riserGeo, flangeMat);
-      riser.position.set(rx, 2.05, 0.24);
-      addInkOutline(riser, riserGeo, inkMat, 1.05);
-      backdropGroup.add(riser);
-
-      [0.8, 2.1, 3.3].forEach((ry) => {
-        const band = new THREE.Mesh(riserBandGeo, wallTrimMat);
-        band.position.set(rx, ry, 0.24);
-        backdropGroup.add(band);
-      });
-    });
-
-    // Cute background floating water-molecule spheres gently drifting in the lab background
-    const bgMoteGeo = trackGeo(new THREE.SphereGeometry(0.08, 12, 12));
-    const bgMotes: { mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number }[] = [];
-    const motePositions = [
-      [-2.8, 1.6, -1.8],
-      [-2.2, 2.1, -2.2],
-      [2.6, 1.8, -1.9],
-      [3.0, 1.2, -1.6],
-      [-1.5, 2.3, -2.4],
-      [1.7, 2.2, -2.3]
-    ];
-    motePositions.forEach(([mx, my, mz], idx) => {
-      const mote = new THREE.Mesh(
-        bgMoteGeo,
-        trackMat(
-          new THREE.MeshToonMaterial({
-            color: idx % 2 === 0 ? 0x38bdf8 : 0x7dd3fc,
-            gradientMap: toonGradient,
-            transparent: true,
-            opacity: 0.55
-          })
-        )
-      );
-      mote.position.set(mx, my, mz);
-      scene.add(mote);
-      bgMotes.push({ mesh: mote, baseX: mx, baseY: my, baseZ: mz, phase: idx * 1.1 });
-    });
-
-    // ---------------------------------------------------------
-    // 2. MAIN COMPOSITE CARTOON PIPE RIG
-    // ---------------------------------------------------------
-    const pipeRigGroup = new THREE.Group();
-    scene.add(pipeRigGroup);
-
-    const pipeY = 0.05;
-    const pipeLength = 3.4;
-
-    // Two Lab Support Cradles grounded flush on workbench top (y = groundY)
-    const supportGeo = trackGeo(new THREE.BoxGeometry(0.24, 0.88, 0.42));
-    const footGeo = trackGeo(new THREE.BoxGeometry(0.46, 0.12, 0.62));
-    [-1.12, 1.12].forEach((sx) => {
-      const cradle = new THREE.Group();
-      cradle.position.set(sx, groundY, 0);
-
-      const foot = new THREE.Mesh(footGeo, cradleMat);
-      foot.position.y = 0.06;
-      foot.castShadow = true;
-      foot.receiveShadow = true;
-      addInkOutline(foot, footGeo, inkMat, 1.05);
-      cradle.add(foot);
-
-      const post = new THREE.Mesh(supportGeo, cradleMat);
-      post.position.y = 0.54;
-      post.castShadow = true;
-      addInkOutline(post, supportGeo, inkMat, 1.05);
-      cradle.add(post);
-
-      pipeRigGroup.add(cradle);
-    });
-
-    // Inner Flowing Water Core Cylinder + Outer Translucent Pipe Shell
-    const waterCoreGeo = trackGeo(
-      new THREE.CylinderGeometry(0.38, 0.38, pipeLength, 32)
-    );
-    const waterCore = new THREE.Mesh(waterCoreGeo, pipeCoreWaterMat);
-    waterCore.rotation.z = Math.PI / 2;
-    waterCore.position.y = pipeY;
-    pipeRigGroup.add(waterCore);
-
-    const pipeShellGeo = trackGeo(
-      new THREE.CylinderGeometry(0.49, 0.49, pipeLength, 32, 1, true)
-    );
-    const pipeShell = new THREE.Mesh(pipeShellGeo, pipeOuterMat);
-    pipeShell.rotation.z = Math.PI / 2;
-    pipeShell.position.y = pipeY;
-    pipeShell.renderOrder = 3;
-    pipeRigGroup.add(pipeShell);
-
-    // FULL-PIPE STRIP-LINED RAINDROP SENSOR WRAP (Covers entire pipe length cleanly with fine comb lines, NO bold bar!)
-    const sensorSleeveLength = pipeLength - 0.34; // spans cleanly between left and right flanges
-    const sensorSleeveGeo = trackGeo(
-      new THREE.CylinderGeometry(0.502, 0.502, sensorSleeveLength, 48, 1, true)
-    );
-    const fullPipeSensorSleeve = new THREE.Mesh(sensorSleeveGeo, sensorSleeveWetMat);
-    fullPipeSensorSleeve.rotation.z = Math.PI / 2;
-    fullPipeSensorSleeve.position.y = pipeY;
-    fullPipeSensorSleeve.renderOrder = 5;
-    pipeRigGroup.add(fullPipeSensorSleeve);
-
-    // Thin end-cap rings at both ends of pipe
-    const endRingGeo = trackGeo(new THREE.TorusGeometry(0.49, 0.028, 12, 32));
-    [-pipeLength / 2, pipeLength / 2].forEach((ex) => {
-      const capRing = new THREE.Mesh(endRingGeo, flangeMat);
-      capRing.rotation.y = Math.PI / 2;
-      capRing.position.set(ex, pipeY, 0);
-      addInkOutline(capRing, endRingGeo, inkMat, 1.06);
-      pipeRigGroup.add(capRing);
-    });
-
-    // Flanged Cartoon Couplings + Radial Hex Bolts
-    const flangeCollarGeo = trackGeo(new THREE.CylinderGeometry(0.64, 0.64, 0.18, 28));
-    const boltGeo = trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 6));
-    const boltPositions: THREE.Matrix4[] = [];
-    const _dummy = new THREE.Object3D();
-
-    [-1.58, 1.58].forEach((fx) => {
-      const flange = new THREE.Mesh(flangeCollarGeo, flangeMat);
-      flange.rotation.z = Math.PI / 2;
-      flange.position.set(fx, pipeY, 0);
-      flange.castShadow = true;
-      addInkOutline(flange, flangeCollarGeo, inkMat, 1.045);
-      pipeRigGroup.add(flange);
-
-      for (let b = 0; b < 8; b++) {
-        const angle = (b / 8) * Math.PI * 2;
-        _dummy.position.set(
-          fx,
-          pipeY + Math.cos(angle) * 0.56,
-          Math.sin(angle) * 0.56
-        );
-        _dummy.rotation.set(0, 0, Math.PI / 2);
-        _dummy.updateMatrix();
-        boltPositions.push(_dummy.matrix.clone());
-      }
-    });
-
-    const boltInstances = new THREE.InstancedMesh(boltGeo, boltMat, boltPositions.length);
-    boltPositions.forEach((mat, i) => boltInstances.setMatrixAt(i, mat));
-    boltInstances.instanceMatrix.needsUpdate = true;
-    boltInstances.computeBoundingSphere();
-    pipeRigGroup.add(boltInstances);
-
-    // Cartoon Red Handwheel Valve on Left Riser
-    const valveGroup = new THREE.Group();
-    valveGroup.position.set(-0.92, pipeY + 0.45, 0);
-    pipeRigGroup.add(valveGroup);
-
-    const neckGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.2, 0.36, 18));
-    const neck = new THREE.Mesh(neckGeo, flangeMat);
-    neck.position.y = 0.14;
-    addInkOutline(neck, neckGeo, inkMat, 1.06);
-    valveGroup.add(neck);
-
-    const stemGeo = trackGeo(new THREE.CylinderGeometry(0.06, 0.06, 0.32, 12));
-    const stem = new THREE.Mesh(stemGeo, brassStemMat);
-    stem.position.y = 0.42;
-    addInkOutline(stem, stemGeo, inkMat, 1.08);
-    valveGroup.add(stem);
-
-    const wheelGroup = new THREE.Group();
-    wheelGroup.position.y = 0.56;
-    valveGroup.add(wheelGroup);
-
-    const wheelTorusGeo = trackGeo(new THREE.TorusGeometry(0.32, 0.055, 14, 28));
-    const wheelRing = new THREE.Mesh(wheelTorusGeo, valveRedMat);
-    wheelRing.rotation.x = Math.PI / 2;
-    wheelRing.castShadow = true;
-    addInkOutline(wheelRing, wheelTorusGeo, inkMat, 1.06);
-    wheelGroup.add(wheelRing);
-
-    const spokeGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.62, 10));
-    [0, Math.PI / 2].forEach((rotY) => {
-      const spoke = new THREE.Mesh(spokeGeo, valveRedMat);
-      spoke.rotation.z = Math.PI / 2;
-      spoke.rotation.y = rotY;
-      wheelGroup.add(spoke);
-    });
-
-    const hubGeo = trackGeo(new THREE.SphereGeometry(0.085, 14, 14));
-    const hub = new THREE.Mesh(hubGeo, brassStemMat);
-    addInkOutline(hub, hubGeo, inkMat, 1.08);
-    wheelGroup.add(hub);
-
-    // Small Brass Solder Terminal Clip connecting the full-pipe lined sensor sleeve to ESP8266 wire
-    const terminalClipGeo = trackGeo(new THREE.BoxGeometry(0.14, 0.07, 0.14));
-    const terminalClip = new THREE.Mesh(terminalClipGeo, brassStemMat);
-    terminalClip.position.set(0.95, pipeY - 0.51, 0.05);
-    addInkOutline(terminalClip, terminalClipGeo, inkMat, 1.07);
-    pipeRigGroup.add(terminalClip);
-
-    // Stylized Cartoon ESP8266 Telemetry Box + Antenna + Status LED + Cable
-    const espGroup = new THREE.Group();
-    espGroup.position.set(1.18, groundY + 0.22, 0.64);
-    espGroup.rotation.y = -0.35;
-    pipeRigGroup.add(espGroup);
-
-    const boxGeo = trackGeo(new THREE.BoxGeometry(0.56, 0.36, 0.34));
-    const espBox = new THREE.Mesh(boxGeo, nodeBoxMat);
-    espBox.castShadow = true;
-    addInkOutline(espBox, boxGeo, inkMat, 1.05);
-    espGroup.add(espBox);
-
-    const screenGeo = trackGeo(new THREE.BoxGeometry(0.34, 0.16, 0.03));
-    const screenMesh = new THREE.Mesh(screenGeo, nodeScreenMat);
-    screenMesh.position.set(-0.04, 0.02, 0.17);
-    espGroup.add(screenMesh);
-
-    const ledGeo = trackGeo(new THREE.SphereGeometry(0.048, 12, 12));
-    const statusLed = new THREE.Mesh(ledGeo, ledMat);
-    statusLed.position.set(0.19, 0.07, 0.175);
-    espGroup.add(statusLed);
-
-    const antennaGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.03, 0.34, 10));
-    const antenna = new THREE.Mesh(antennaGeo, flangeMat);
-    antenna.position.set(0.18, 0.32, -0.05);
-    addInkOutline(antenna, antennaGeo, inkMat, 1.08);
-    espGroup.add(antenna);
-
-    const antTipGeo = trackGeo(new THREE.SphereGeometry(0.05, 12, 12));
-    const antTip = new THREE.Mesh(antTipGeo, ledMat);
-    antTip.position.set(0.18, 0.5, -0.05);
-    espGroup.add(antTip);
-
-    // Curved Jumper Cable from Terminal Clip to ESP8266 Box
-    const cableCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.95, pipeY - 0.52, 0.06),
-      new THREE.Vector3(1.06, pipeY - 0.85, 0.28),
-      new THREE.Vector3(0.98, groundY + 0.35, 0.48),
-      new THREE.Vector3(1.08, groundY + 0.25, 0.56)
-    ]);
-    const cableGeo = trackGeo(new THREE.TubeGeometry(cableCurve, 24, 0.026, 10, false));
-    const cableMesh = new THREE.Mesh(cableGeo, wireMat);
-    addInkOutline(cableMesh, cableGeo, inkMat, 1.08);
-    pipeRigGroup.add(cableMesh);
-
-    // Animated Flowing Water Bubbles Inside Pipe Core
-    const bubbleGeo = trackGeo(new THREE.SphereGeometry(0.058, 12, 12));
-    const bubbles: { mesh: THREE.Mesh; offset: number; y: number; z: number; speed: number }[] = [];
-    for (let i = 0; i < 18; i++) {
-      const b = new THREE.Mesh(bubbleGeo, bubbleMat);
-      const scale = 0.52 + (i % 4) * 0.22;
-      b.scale.setScalar(scale);
-      const laneAngle = (i * 2.1) % (Math.PI * 2);
-      const laneR = 0.1 + (i % 3) * 0.08;
-      pipeRigGroup.add(b);
-      bubbles.push({
-        mesh: b,
-        offset: (i / 18) * pipeLength,
-        y: pipeY + Math.cos(laneAngle) * laneR,
-        z: Math.sin(laneAngle) * laneR,
-        speed: 0.72 + (i % 3) * 0.22
-      });
-    }
-
-    // Cartoon Leak Joint Fissure + Falling Teardrops + Puddle + Splash Rings
-    const leakX = 0.18;
-    const crackRingGeo = trackGeo(new THREE.TorusGeometry(0.506, 0.018, 10, 28, Math.PI * 0.45));
-    const crackRing = new THREE.Mesh(crackRingGeo, valveRedMat);
-    crackRing.rotation.y = Math.PI / 2;
-    crackRing.rotation.x = Math.PI * 0.27;
-    crackRing.position.set(leakX, pipeY, 0);
-    pipeRigGroup.add(crackRing);
-
-    const dropGeo = trackGeo(createTeardropGeometry());
-    const droplets: { mesh: THREE.Mesh; phase: number; driftZ: number }[] = [];
-    for (let i = 0; i < 5; i++) {
-      const drop = new THREE.Mesh(dropGeo, dropletMat);
-      addInkOutline(drop, dropGeo, inkMat, 1.07);
-      pipeRigGroup.add(drop);
-      droplets.push({
-        mesh: drop,
-        phase: i / 5,
-        driftZ: (i % 2 === 0 ? 1 : -1) * 0.025
-      });
-    }
-
-    const puddleGeo = trackGeo(new THREE.CircleGeometry(0.42, 32));
-    const puddle = new THREE.Mesh(puddleGeo, puddleMat);
-    puddle.rotation.x = -Math.PI / 2;
-    puddle.position.set(leakX, groundY + 0.018, 0.02);
-    pipeRigGroup.add(puddle);
-
-    const rippleRingGeo = trackGeo(new THREE.RingGeometry(0.16, 0.21, 32));
-    const rippleA = new THREE.Mesh(rippleRingGeo, splashRingMat);
-    rippleA.rotation.x = -Math.PI / 2;
-    rippleA.position.set(leakX, groundY + 0.022, 0.02);
-    pipeRigGroup.add(rippleA);
-
-    const rippleB = new THREE.Mesh(rippleRingGeo, splashRingMat.clone());
-    trackMat(rippleB.material as THREE.Material);
-    rippleB.rotation.x = -Math.PI / 2;
-    rippleB.position.set(leakX, groundY + 0.023, 0.02);
-    pipeRigGroup.add(rippleB);
-
+    // Subtle GPU Post-Processing (RenderPass + High-Threshold UnrealBloom + OutputPass)
+    let composer: EffectComposer | null = null;
     if (!isSoftwareGl) {
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(width, height);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        0.18,
+        0.32,
+        1.15
+      );
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
       renderer.compile(scene, camera);
     }
 
+    // Smooth rAF-deferred ResizeObserver (prevents ResizeObserver loop errors)
+    let lastWidth = width;
+    let lastHeight = height;
+    let resizeRafId = 0;
+    let isDisposed = false;
+
     const handleResize = () => {
-      if (!container) return;
-      const w = Math.max(280, container.clientWidth);
-      const h = Math.max(300, container.clientHeight);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      if (resizeRafId) cancelAnimationFrame(resizeRafId);
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = 0;
+        if (!container || isDisposed) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w <= 0 || h <= 0 || (w === lastWidth && h === lastHeight)) return;
+        lastWidth = w;
+        lastHeight = h;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        composer?.setSize(w, h);
+      });
     };
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
@@ -935,7 +478,7 @@ export const HeroPipe3DScene: React.FC = () => {
 
     const clock = new THREE.Clock();
     let frameId = 0;
-    let isDisposed = false;
+    let hudSyncCounter = 0;
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -958,89 +501,184 @@ export const HeroPipe3DScene: React.FC = () => {
       frameId = window.setTimeout(poll, 5);
     };
 
+    setSceneReady(true);
+
     const tick = () => {
       if (isDisposed) return;
 
-      const delta = Math.min(0.05, clock.getDelta());
-      const elapsed = clock.getElapsedTime();
-      const isLeaking = leakActiveRef.current;
+      const delta = Math.min(clock.getDelta(), 0.08);
+      const elapsed = clock.elapsedTime;
+      const live = liveRef.current;
 
-      if (cameraResetting) {
-        camera.position.lerp(defaultCamPos, 1 - Math.exp(-6 * delta));
-        controls.target.lerp(defaultTarget, 1 - Math.exp(-6 * delta));
-        if (camera.position.distanceTo(defaultCamPos) < 0.02) {
-          camera.position.copy(defaultCamPos);
-          controls.target.copy(defaultTarget);
-          cameraResetting = false;
+      // 1. Advance Cinematic 9-Stage Choreography if Auto-Tour Playing
+      if (live.autoTourPlaying) {
+        const currentStage = CINEMATIC_STAGES[live.stageIndex];
+        live.stageElapsed += delta;
+
+        if (live.stageElapsed >= currentStage.durationSec) {
+          const nextIdx = (live.stageIndex + 1) % CINEMATIC_STAGES.length;
+          const nextStage = CINEMATIC_STAGES[nextIdx];
+          live.stageIndex = nextIdx;
+          live.stageElapsed = 0;
+          live.cameraTransitionActive = true;
+          live.viewMode = nextStage.recommendedView;
+          live.selectedFloor = nextStage.recommendedFloor;
+          live.leakActive = nextStage.leakTriggered;
+          live.sensorContacted = nextStage.sensorActive;
+          live.signalTravelling = nextStage.signalTravelling;
+
+          _desiredCamPos.set(...nextStage.cameraPos);
+          _desiredTarget.set(...nextStage.targetPos);
+
+          setStageIndex(nextIdx);
+          setViewMode(nextStage.recommendedView);
+          setSelectedFloor(nextStage.recommendedFloor);
+          setLeakActive(nextStage.leakTriggered);
+          setSensorContacted(nextStage.sensorActive);
+          setSignalTravelling(nextStage.signalTravelling);
+          setStageProgressPct(Math.round(((nextIdx + 1) / CINEMATIC_STAGES.length) * 100));
+        } else {
+          hudSyncCounter++;
+          if (hudSyncCounter % 15 === 0) {
+            const totalDuration = CINEMATIC_STAGES.reduce((acc, s) => acc + s.durationSec, 0);
+            const pastDuration = CINEMATIC_STAGES.slice(0, live.stageIndex).reduce(
+              (acc, s) => acc + s.durationSec,
+              0
+            );
+            const pct = Math.round(((pastDuration + live.stageElapsed) / totalDuration) * 100);
+            setStageProgressPct(Math.min(100, Math.max(1, pct)));
+          }
         }
       }
 
+      // 2. Smooth Damped Camera Transition & Gentle Cinematic Turntable
+      if (live.cameraTransitionActive) {
+        const camLambda = live.autoTourPlaying ? 2.8 : 4.8;
+        camera.position.x = THREE.MathUtils.damp(camera.position.x, _desiredCamPos.x, camLambda, delta);
+        camera.position.y = THREE.MathUtils.damp(camera.position.y, _desiredCamPos.y, camLambda, delta);
+        camera.position.z = THREE.MathUtils.damp(camera.position.z, _desiredCamPos.z, camLambda, delta);
+
+        controls.target.x = THREE.MathUtils.damp(controls.target.x, _desiredTarget.x, camLambda, delta);
+        controls.target.y = THREE.MathUtils.damp(controls.target.y, _desiredTarget.y, camLambda, delta);
+        controls.target.z = THREE.MathUtils.damp(controls.target.z, _desiredTarget.z, camLambda, delta);
+
+        const dist = camera.position.distanceTo(_desiredCamPos) + controls.target.distanceTo(_desiredTarget);
+        if (!live.autoTourPlaying && dist < 0.04) {
+          live.cameraTransitionActive = false;
+        }
+      }
+
+      controls.autoRotate = !isSoftwareGl && live.cinematicOrbit && !live.cameraTransitionActive;
+      controls.autoRotateSpeed = 0.75;
       controls.update();
 
-      // Gentle playful cartoon animation
-      pipeRigGroup.position.y = Math.sin(elapsed * 1.4) * 0.015;
-      wheelGroup.rotation.y = Math.sin(elapsed * 0.9) * 0.45;
+      // 3. Smooth Cutaway & Full Architectural X-Ray Cross-Fade
+      const isXray = live.viewMode === 'plumbing';
+      const xrayBlendSpeed = 6.2;
 
-      // Floating background motes
-      for (let i = 0; i < bgMotes.length; i++) {
-        const m = bgMotes[i];
-        m.mesh.position.y = m.baseY + Math.sin(elapsed * 0.9 + m.phase) * 0.14;
+      const bgTarget = isXray ? _xrayBgColor : _dayBgColor;
+      (scene.background as THREE.Color).lerp(bgTarget, 1 - Math.exp(-xrayBlendSpeed * delta));
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.copy(scene.background as THREE.Color);
       }
+      skyMat.color.lerp(isXray ? _xraySkyTint : _daySkyTint, 1 - Math.exp(-xrayBlendSpeed * delta));
 
-      // Stream water bubbles inside translucent pipe
-      for (let i = 0; i < bubbles.length; i++) {
-        const b = bubbles[i];
-        const xTravel = ((elapsed * b.speed + b.offset) % pipeLength) - pipeLength / 2;
-        b.mesh.position.set(
-          xTravel,
-          b.y + Math.sin(elapsed * 3.2 + i) * 0.02,
-          b.z
-        );
-      }
+      building.exteriorGlassMat.opacity = THREE.MathUtils.damp(
+        building.exteriorGlassMat.opacity,
+        isXray ? 0.05 : 0.84,
+        xrayBlendSpeed,
+        delta
+      );
+      building.exteriorGlassMat.depthWrite = building.exteriorGlassMat.opacity > 0.45;
 
-      crackRing.visible = isLeaking;
-      puddle.visible = isLeaking;
-      rippleA.visible = isLeaking;
-      rippleB.visible = isLeaking;
+      building.exteriorSpandrelMat.opacity = THREE.MathUtils.damp(
+        building.exteriorSpandrelMat.opacity,
+        isXray ? 0.07 : 1.0,
+        xrayBlendSpeed,
+        delta
+      );
+      building.exteriorSpandrelMat.depthWrite = building.exteriorSpandrelMat.opacity > 0.45;
 
-      if (isLeaking) {
-        for (let i = 0; i < droplets.length; i++) {
-          const d = droplets[i];
-          const t = (elapsed * 0.95 + d.phase) % 1;
-          d.mesh.visible = true;
-          d.mesh.position.set(
-            leakX + d.driftZ * t,
-            pipeY - 0.51 - t * (pipeY - 0.51 - (groundY + 0.05)),
-            0.03 * t
-          );
-          const stretchY = 0.85 + t * 0.45;
-          const squashXZ = 1.0 - t * 0.15;
-          d.mesh.scale.set(squashXZ, stretchY, squashXZ);
+      building.sideGlassMat.opacity = THREE.MathUtils.damp(
+        building.sideGlassMat.opacity,
+        isXray ? 0.08 : 0.88,
+        xrayBlendSpeed,
+        delta
+      );
+      building.sideGlassMat.depthWrite = building.sideGlassMat.opacity > 0.45;
+
+      building.pierXrayMat.opacity = THREE.MathUtils.damp(
+        building.pierXrayMat.opacity,
+        isXray ? 0.16 : 1.0,
+        xrayBlendSpeed,
+        delta
+      );
+      building.pierXrayMat.depthWrite = building.pierXrayMat.opacity > 0.55;
+
+      building.slabMat.opacity = THREE.MathUtils.damp(
+        building.slabMat.opacity,
+        isXray ? 0.19 : 1.0,
+        xrayBlendSpeed,
+        delta
+      );
+      building.slabMat.depthWrite = building.slabMat.opacity > 0.55;
+
+      building.utilityWallMat.opacity = THREE.MathUtils.damp(
+        building.utilityWallMat.opacity,
+        isXray ? 0.14 : 1.0,
+        xrayBlendSpeed,
+        delta
+      );
+      building.utilityWallMat.depthWrite = building.utilityWallMat.opacity > 0.55;
+
+      building.interiorPartitionMat.opacity = THREE.MathUtils.damp(
+        building.interiorPartitionMat.opacity,
+        isXray ? 0.1 : 0.55,
+        xrayBlendSpeed,
+        delta
+      );
+      building.interiorPartitionMat.depthWrite = false;
+
+      building.xrayEdgeMat.opacity = THREE.MathUtils.damp(
+        building.xrayEdgeMat.opacity,
+        isXray ? 0.42 : 0.0,
+        xrayBlendSpeed,
+        delta
+      );
+
+      // 4. Floor Selection Slab Highlight Damping
+      building.floorHighlightMats.forEach((hlMat, i) => {
+        const flNum = i + 1;
+        const isCurrent = live.selectedFloor === flNum;
+        const isLeakFloor = live.leakActive && live.sensorContacted && flNum === 3;
+        const targetOp = isLeakFloor ? 0.85 : isCurrent ? 0.72 : 0.0;
+        hlMat.opacity = THREE.MathUtils.damp(hlMat.opacity, targetOp, 7, delta);
+        if (isLeakFloor) {
+          hlMat.color.setHex(0xf97316);
+          hlMat.emissive.setHex(0xea580c);
+          hlMat.emissiveIntensity = 0.8;
+        } else {
+          hlMat.color.setHex(0x0284c7);
+          hlMat.emissive.setHex(0x0284c7);
+          hlMat.emissiveIntensity = isCurrent ? 0.65 : 0.0;
         }
+      });
 
-        const rPhaseA = (elapsed * 0.9) % 1;
-        const rPhaseB = (elapsed * 0.9 + 0.5) % 1;
-        rippleA.scale.setScalar(0.6 + rPhaseA * 2.4);
-        (rippleA.material as THREE.MeshBasicMaterial).opacity = (1 - rPhaseA) * 0.85;
-        rippleB.scale.setScalar(0.6 + rPhaseB * 2.4);
-        (rippleB.material as THREE.MeshBasicMaterial).opacity = (1 - rPhaseB) * 0.85;
-        puddle.scale.setScalar(0.95 + Math.sin(elapsed * 4) * 0.05);
+      // 5. Update Plumbing Flow, Sensor Strips & Leakage Physics
+      pipeNetwork.updateSimulation(elapsed, delta, {
+        leakActive: live.leakActive,
+        sensorContacted: live.sensorContacted,
+        signalTravelling: live.signalTravelling,
+        showSensors: live.showSensors,
+        selectedFloor: live.selectedFloor,
+        activeSection: live.activeSection
+      });
 
-        // Full-pipe lined sensor sleeve switches to conductive wet state
-        fullPipeSensorSleeve.material = sensorSleeveWetMat;
-        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 7.5);
-        _tmpColorA.setHex(0xf43f5e);
-        _tmpColorB.setHex(0xfbbf24);
-        ledMat.color.copy(_tmpColorA).lerp(_tmpColorB, pulse * 0.45);
+      if (composer && !isSoftwareGl) {
+        composer.render();
       } else {
-        for (let i = 0; i < droplets.length; i++) {
-          droplets[i].mesh.visible = false;
-        }
-        fullPipeSensorSleeve.material = sensorSleeveDryMat;
-        ledMat.color.setHex(0x10b981);
+        renderer.render(scene, camera);
       }
-
-      renderer.render(scene, camera);
 
       if (isSoftwareGl) {
         afterDraw(tick);
@@ -1058,7 +696,9 @@ export const HeroPipe3DScene: React.FC = () => {
 
     return () => {
       isDisposed = true;
+      clearLeakTimers();
       cancelAnimationFrame(frameId);
+      cancelAnimationFrame(resizeRafId);
       clearTimeout(frameId);
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
@@ -1066,10 +706,15 @@ export const HeroPipe3DScene: React.FC = () => {
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
 
-      geometries.forEach((g) => g.dispose());
-      materials.forEach((m) => m.dispose());
-      textures.forEach((t) => t.dispose());
+      skyGeo.dispose();
+      skyMat.dispose();
+      building.geometries.forEach((g) => g.dispose());
+      building.materials.forEach((m) => m.dispose());
+      pipeNetwork.geometries.forEach((g) => g.dispose());
+      pipeNetwork.materials.forEach((m) => m.dispose());
+      textures.allTextures.forEach((t) => t.dispose());
       envTex.dispose();
+      composer?.dispose();
       renderer.dispose();
 
       if (renderer.domElement.parentNode === container) {
@@ -1078,83 +723,449 @@ export const HeroPipe3DScene: React.FC = () => {
     };
   }, []);
 
+  // Derive clear technical HUD strings
+  const activeStage = CINEMATIC_STAGES[stageIndex];
+  const systemStatusText =
+    leakActive && signalTravelling
+      ? 'ALERT DISPATCHED (SIMULATED)'
+      : leakActive
+      ? 'SEEPAGE IN PROGRESS'
+      : 'MONITORING NORMAL';
+
+  const currentFloorText =
+    selectedFloor === null
+      ? 'ALL FLOORS (1F–6F + ROOF)'
+      : `FLOOR ${selectedFloor} · ${BUILDING_FLOORS[selectedFloor - 1]?.wingName.toUpperCase()}`;
+
+  const waterFlowText = leakActive
+    ? 'ACTIVE FLOW + F3 JOINT SEEPAGE'
+    : 'NORMAL PRESSURIZED FLOW';
+
+  const sensorStripText = !showSensors
+    ? 'HIDDEN (LAYER OFF)'
+    : leakActive && signalTravelling
+    ? 'ELECTROLYTIC BRIDGE DETECTED'
+    : leakActive && sensorContacted
+    ? 'MOISTURE CONTACT ON INVERT'
+    : 'DRY BASELINE (ALL NODES)';
+
+  const alertLevelText =
+    leakActive && signalTravelling
+      ? 'LEAK DETECTED · ACTION ADVISORY'
+      : leakActive
+      ? 'LOCALIZED MOISTURE RISING'
+      : 'NONE · ALL CLEAR';
+
+  const detectionLocationText =
+    leakActive && (sensorContacted || signalTravelling)
+      ? 'FLOOR 3 · EAST CORRIDOR JOINT B'
+      : 'NO ACTIVE LEAK LOCATION';
+
   return (
-    <div className="relative w-full h-[360px] sm:h-[430px] lg:h-full lg:min-h-[450px] rounded-2xl overflow-hidden border border-slate-200 bg-[#e6f2ff]">
+    <div
+      ref={rootRef}
+      className={
+        isExpanded
+          ? 'fixed inset-0 z-50 bg-slate-950 flex flex-col overflow-hidden'
+          : 'relative w-full h-[470px] sm:h-[540px] lg:h-[600px] rounded-2xl overflow-hidden border border-slate-300 bg-slate-950 shadow-xl'
+      }
+    >
       {/* Dedicated WebGL Mount Container */}
       <div
         ref={mountRef}
-        className="w-full h-full cursor-grab active:cursor-grabbing"
-        aria-label="Interactive 3D cartoon SEEPORA pipeline simulation — drag to rotate and scroll to zoom"
+        className="absolute inset-0 cursor-grab active:cursor-grabbing"
+        aria-label="Interactive Nabanna-inspired 3D architectural and pipeline digital twin for SEEPORA leak detection"
       />
 
-      {/* WebGL Context Fallback */}
+      {/* Progressive Loading Backdrop */}
+      {!sceneReady && !contextLost && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950 text-slate-200 p-6 text-center space-y-2">
+          <Building2 className="w-8 h-8 text-cyan-400" />
+          <p className="text-sm font-semibold">Initializing 3D Architectural Digital Twin...</p>
+          <p className="text-xs text-slate-400 font-mono">Nabanna Structural Shell & 6-Floor Pipe Network</p>
+        </div>
+      )}
+
+      {/* WebGL Unavailable Fallback */}
       {contextLost && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-50 p-6 text-center space-y-2">
-          <Droplet className="w-8 h-8 text-blue-600" />
-          <p className="text-sm font-semibold text-slate-900">
-            3D Pipeline Preview Unavailable
-          </p>
-          <p className="text-xs text-slate-600 max-w-xs">
-            Graphics context was suspended. Try refreshing or opening the Virtual Lab test bench.
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900 text-slate-100 p-6 text-center space-y-2.5">
+          <Droplet className="w-8 h-8 text-cyan-400" />
+          <p className="text-sm font-bold">WebGL 3D Viewport Unavailable</p>
+          <p className="text-xs text-slate-300 max-w-sm leading-relaxed">
+            Your browser graphics context is disabled or suspended. Please use the interactive 2D Pipeline Lab tab to inspect SEEPORA sensor physics.
           </p>
         </div>
       )}
 
-      {/* Top Overlay Header */}
-      <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
-        <div className="px-3 py-1.5 rounded-lg bg-white/95 border border-slate-200 text-xs font-mono text-slate-800 shadow-xs">
-          <span className="font-bold text-blue-700">3D Lab Simulation</span>
-          <span className="mx-1.5 text-slate-300">·</span>
-          <span className={leakActive ? 'text-rose-600 font-semibold' : 'text-emerald-700 font-semibold'}>
-            {leakActive ? 'Leak Active' : 'Sealed Flow'}
-          </span>
+      {/* Top Cinematic Inspection HUD (No backdrop-blur over WebGL, no pulsating dots) */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 z-10 flex flex-col gap-1.5">
+        {/* Primary Compact Bar */}
+        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-white shadow-md">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums">
+            <div className="flex items-center gap-1.5 font-bold text-cyan-300">
+              <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="whitespace-nowrap">SEEPORA DIGITAL TWIN</span>
+            </div>
+            <span className="text-slate-600 hidden sm:inline">|</span>
+            <span
+              className={`px-2 py-0.5 rounded font-bold whitespace-nowrap ${
+                leakActive && signalTravelling
+                  ? 'bg-red-600/90 text-white border border-red-400'
+                  : leakActive
+                  ? 'bg-amber-600/90 text-white border border-amber-400'
+                  : 'bg-sky-900/90 text-sky-200 border border-sky-600/60'
+              }`}
+            >
+              {alertLevelText}
+            </span>
+            <span className="text-slate-300 hidden md:inline whitespace-nowrap">
+              {activeStage.code} · {activeStage.title}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setHudExpanded((v) => !v)}
+              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title="Toggle inspection telemetry grid"
+            >
+              <span>{hudExpanded ? 'Compact HUD' : 'Full HUD'}</span>
+              {hudExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title={isExpanded ? 'Exit Fullscreen (Esc)' : 'Open Fullscreen 3D Simulation'}
+              aria-label={isExpanded ? 'Exit fullscreen' : 'Enter fullscreen'}
+            >
+              {isExpanded ? <Minimize2 className="w-3 h-3 text-cyan-400" /> : <Maximize2 className="w-3 h-3 text-cyan-400" />}
+              <span>{isExpanded ? 'Exit Full' : 'Fullscreen'}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/95 border border-slate-200 text-[11px] font-mono text-slate-600 shadow-xs">
-          <Move3d className="w-3.5 h-3.5 text-blue-600" />
-          <span>Drag to rotate · Scroll to zoom</span>
-        </div>
+        {/* 8-Parameter Engineering Inspection Grid */}
+        {hudExpanded && (
+          <div className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-2 rounded-xl bg-slate-950/88 border border-slate-800 text-[10px] font-mono tabular-nums shadow-sm">
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="text-slate-400 truncate">SEEPORA SYSTEM STATUS</div>
+              <div className={`font-bold truncate ${leakActive ? 'text-amber-300' : 'text-sky-300'}`}>
+                {systemStatusText}
+              </div>
+            </div>
+
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="text-slate-400 truncate">BUILDING PIPELINE NETWORK</div>
+              <div className="font-semibold text-white truncate">NABANNA-STYLE 6F RISER</div>
+            </div>
+
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="text-slate-400 truncate">CURRENT FLOOR</div>
+              <div className="font-semibold text-cyan-200 truncate">{currentFloorText}</div>
+            </div>
+
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="text-slate-400 truncate">WATER FLOW STATUS</div>
+              <div className={`font-semibold truncate ${leakActive ? 'text-amber-300' : 'text-sky-300'}`}>
+                {waterFlowText}
+              </div>
+            </div>
+
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="text-slate-400 truncate">SENSOR STRIP STATUS</div>
+              <div
+                className={`font-bold truncate ${
+                  leakActive && signalTravelling
+                    ? 'text-red-400'
+                    : leakActive && sensorContacted
+                    ? 'text-amber-300'
+                    : 'text-slate-200'
+                }`}
+              >
+                {sensorStripText}
+              </div>
+            </div>
+
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="text-slate-400 truncate">LEAK DETECTION ALERT</div>
+              <div
+                className={`font-bold truncate flex items-center gap-1 ${
+                  leakActive && signalTravelling
+                    ? 'text-red-400'
+                    : leakActive
+                    ? 'text-amber-300'
+                    : 'text-sky-300'
+                }`}
+              >
+                {leakActive && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                <span className="truncate">{alertLevelText}</span>
+              </div>
+            </div>
+
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="text-slate-400 truncate">DETECTION LOCATION</div>
+              <div
+                className={`font-semibold truncate ${
+                  leakActive && sensorContacted ? 'text-orange-300' : 'text-slate-300'
+                }`}
+              >
+                {detectionLocationText}
+              </div>
+            </div>
+
+            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
+              <div className="flex items-center justify-between text-slate-400">
+                <span>SIMULATION PROGRESS</span>
+                <span className="text-cyan-300 font-bold">{stageProgressPct}%</span>
+              </div>
+              <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    leakActive ? 'bg-orange-500' : 'bg-sky-400'
+                  }`}
+                  style={{ width: `${stageProgressPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Bottom Interactive Control Bar */}
-      <div className="absolute bottom-3.5 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setLeakActive((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap shadow-xs ${
-              leakActive
-                ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600'
-                : 'bg-white hover:bg-rose-50 text-slate-800 border-slate-300'
-            }`}
-          >
-            {leakActive ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Seal Leak</span>
-              </>
-            ) : (
-              <>
-                <Droplet className="w-3.5 h-3.5 text-rose-600" />
-                <span>Simulate Leak</span>
-              </>
-            )}
-          </button>
+      {/* Collapsible Bottom Control Dock (Zero Mid-Viewport Obstruction) */}
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-col items-center">
+        {/* Collapse Toggle Pill */}
+        <button
+          type="button"
+          onClick={() => setDockCollapsed((c) => !c)}
+          className="pointer-events-auto mb-1 px-3 py-1 rounded-t-lg bg-slate-950/92 border border-b-0 border-slate-700 text-[10px] font-mono text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer"
+        >
+          {dockCollapsed ? (
+            <>
+              <ChevronUp className="w-3 h-3 text-cyan-400" />
+              <span>Show Twin Controls</span>
+            </>
+          ) : (
+            <>
+              <ChevronDown className="w-3 h-3 text-cyan-400" />
+              <span>Hide Controls · {activeStage.phaseLabel}</span>
+            </>
+          )}
+        </button>
 
-          <button
-            type="button"
-            onClick={() => resetCameraFnRef.current?.()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-            title="Reset 3D camera angle"
-          >
-            <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
-            <span>Reset Angle</span>
-          </button>
-        </div>
+        {!dockCollapsed && (
+          <div className="pointer-events-auto w-full max-w-[920px] rounded-xl bg-slate-950/92 border border-slate-700/90 p-2.5 text-white shadow-xl space-y-2">
+            {/* Row 1: Cinematic Step Caption + Primary Interactive Toggles */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Stage Transport */}
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => applyStage(stageIndex - 1, false)}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
+                  title="Previous sequence stage"
+                >
+                  <SkipBack className="w-3.5 h-3.5" />
+                </button>
 
-        <div className="px-2.5 py-1 rounded-lg bg-white/95 border border-slate-200 text-[11px] font-mono text-slate-600">
-          Full-Pipe Lined Sensor + ESP8266
-        </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextPlay = !autoTourPlaying;
+                    setAutoTourPlaying(nextPlay);
+                    liveRef.current.autoTourPlaying = nextPlay;
+                    if (nextPlay) {
+                      liveRef.current.cameraTransitionActive = true;
+                      const st = CINEMATIC_STAGES[liveRef.current.stageIndex];
+                      _desiredCamPos.set(...st.cameraPos);
+                      _desiredTarget.set(...st.targetPos);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap"
+                >
+                  {autoTourPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>{autoTourPlaying ? 'Pause Tour' : 'Play Tour'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => applyStage(stageIndex + 1, false)}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
+                  title="Next sequence stage"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleResetView}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                  title="Restart full aerial sequence"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {/* Core Mode Controls: Cinematic Building, Pipe X-Ray, Sensors, Leak, Fullscreen */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Segmented Architectural Mode Switch: Cinematic Building vs Pipe X-Ray */}
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-900 border border-slate-700">
+                  <button
+                    type="button"
+                    onClick={handleSelectCinematicBuilding}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      viewMode === 'building'
+                        ? 'bg-sky-600 text-white shadow-xs'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Cinematic architectural view of Nabanna Building"
+                  >
+                    <Building2 className="w-3 h-3" />
+                    <span>Cinematic View</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSelectPipeXray}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      viewMode === 'plumbing'
+                        ? 'bg-cyan-600 text-white shadow-xs'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title="Translucent X-Ray view revealing internal 6-floor water pipe network"
+                  >
+                    <ScanLine className="w-3 h-3" />
+                    <span>Pipe X-Ray</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showSensors;
+                    setShowSensors(next);
+                    liveRef.current.showSensors = next;
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold border cursor-pointer whitespace-nowrap ${
+                    showSensors
+                      ? 'bg-amber-950/80 border-amber-500/70 text-amber-200'
+                      : 'bg-slate-800 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  {showSensors ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  <span>Strips</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleManualLeak}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
+                    leakActive
+                      ? 'bg-red-600 hover:bg-red-500 border-red-400 text-white'
+                      : 'bg-orange-600 hover:bg-orange-500 border-orange-400 text-white'
+                  }`}
+                >
+                  {leakActive ? (
+                    <>
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Reset Normal</span>
+                    </>
+                  ) : (
+                    <>
+                      <Droplet className="w-3.5 h-3.5" />
+                      <span>Trigger Leak</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border cursor-pointer whitespace-nowrap ${
+                    isExpanded
+                      ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-400 text-white'
+                      : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                  }`}
+                  title={isExpanded ? 'Exit Fullscreen View (Esc)' : 'Expand 3D Simulation to Fullscreen'}
+                >
+                  {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  <span>{isExpanded ? 'Exit Full' : 'Fullscreen'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Floor Selector + Pipeline Section Filter + Narrative Caption */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800 text-[10px] font-mono">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-slate-400 mr-1">Floor:</span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectFloor(null)}
+                  className={`px-2 py-0.5 rounded border cursor-pointer ${
+                    selectedFloor === null
+                      ? 'bg-sky-600 border-sky-400 text-white font-bold'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  All
+                </button>
+                {BUILDING_FLOORS.map((fl) => (
+                  <button
+                    key={fl.floor}
+                    type="button"
+                    onClick={() => handleSelectFloor(fl.floor)}
+                    className={`px-2 py-0.5 rounded border cursor-pointer ${
+                      selectedFloor === fl.floor
+                        ? 'bg-sky-600 border-sky-400 text-white font-bold'
+                        : fl.floor === 3 && leakActive
+                        ? 'bg-red-950 border-red-500 text-red-300 font-bold'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    F{fl.floor}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-slate-400 mr-1">Layer:</span>
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'riser', label: 'Riser' },
+                    { id: 'branches', label: 'Branches' },
+                    { id: 'sensors', label: 'Sensors' }
+                  ] as { id: PipelineSectionId; label: string }[]
+                ).map((sec) => (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveSection(sec.id);
+                      liveRef.current.activeSection = sec.id;
+                    }}
+                    className={`px-2 py-0.5 rounded border cursor-pointer ${
+                      activeSection === sec.id
+                        ? 'bg-cyan-700 border-cyan-400 text-white font-bold'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {sec.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Subtle Narrative Caption & Simulation Accuracy Disclaimer */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[10px] text-slate-300 border-t border-slate-800/80 pt-1">
+              <span className="truncate">{activeStage.subtitle}</span>
+              <span className="text-slate-400 font-mono shrink-0">
+                Simulated Digital Twin · Drag to Orbit · Scroll to Zoom
+              </span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
