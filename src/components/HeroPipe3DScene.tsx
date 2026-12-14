@@ -36,10 +36,10 @@ import { buildPipeNetwork } from './hero3d/PipeNetworkBuilder';
 // Module-scoped scratch vectors & colors (zero per-frame allocations)
 const _desiredCamPos = new THREE.Vector3();
 const _desiredTarget = new THREE.Vector3();
-const _dayBgColor = new THREE.Color(0xd7e7f5);
-const _xrayBgColor = new THREE.Color(0x0b1628);
+const _dayBgColor = new THREE.Color(0x2878c4);
+const _xrayBgColor = new THREE.Color(0x050e1c);
 const _daySkyTint = new THREE.Color(0xffffff);
-const _xraySkyTint = new THREE.Color(0x132642);
+const _xraySkyTint = new THREE.Color(0x0b1f3b);
 
 interface SimLiveRefs {
   autoTourPlaying: boolean;
@@ -314,8 +314,8 @@ export const HeroPipe3DScene: React.FC = () => {
     const height = Math.max(320, container.clientHeight);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xd7e7f5);
-    scene.fog = new THREE.FogExp2(0xd7e7f5, 0.0155);
+    scene.background = new THREE.Color(0x2878c4);
+    scene.fog = null;
 
     const initStage = CINEMATIC_STAGES[0];
     _desiredCamPos.set(...initStage.cameraPos);
@@ -340,7 +340,7 @@ export const HeroPipe3DScene: React.FC = () => {
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.04;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = 'block';
@@ -380,11 +380,11 @@ export const HeroPipe3DScene: React.FC = () => {
     };
     controls.addEventListener('start', onControlStart);
 
-    // Three-Point Architectural Daylight Rig
-    const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x64748b, 0.85);
+    // Three-Point Crisp Architectural Daylight Rig (Deep Shadows, Rich Saturated Colors)
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.72);
     scene.add(hemiLight);
 
-    const sunKey = new THREE.DirectionalLight(0xfff4e0, 2.35);
+    const sunKey = new THREE.DirectionalLight(0xfff6e8, 2.5);
     sunKey.position.set(16, 24, 15);
     sunKey.target.position.set(0, 4, 0);
     scene.add(sunKey.target);
@@ -400,7 +400,7 @@ export const HeroPipe3DScene: React.FC = () => {
     sunKey.shadow.normalBias = 0.02;
     scene.add(sunKey);
 
-    const coolRim = new THREE.DirectionalLight(0x7dd3fc, 0.85);
+    const coolRim = new THREE.DirectionalLight(0x38bdf8, 0.78);
     coolRim.position.set(-14, 12, -14);
     scene.add(coolRim);
 
@@ -578,9 +578,6 @@ export const HeroPipe3DScene: React.FC = () => {
 
       const bgTarget = isXray ? _xrayBgColor : _dayBgColor;
       (scene.background as THREE.Color).lerp(bgTarget, 1 - Math.exp(-xrayBlendSpeed * delta));
-      if (scene.fog instanceof THREE.FogExp2) {
-        scene.fog.color.copy(scene.background as THREE.Color);
-      }
       skyMat.color.lerp(isXray ? _xraySkyTint : _daySkyTint, 1 - Math.exp(-xrayBlendSpeed * delta));
 
       building.nabannaFacadeMat.opacity = THREE.MathUtils.damp(

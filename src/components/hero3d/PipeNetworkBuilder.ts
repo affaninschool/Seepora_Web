@@ -145,9 +145,9 @@ export function buildPipeNetwork(
 
   const tankBodyMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x1e3a5f,
-      roughness: 0.44,
-      metalness: 0.14
+      color: 0x123259,
+      roughness: 0.4,
+      metalness: 0.18
     })
   );
 
@@ -201,13 +201,13 @@ export function buildPipeNetwork(
   const createWaterStreamMat = () => {
     const mat = trackMat(
       new THREE.MeshPhysicalMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.22,
-        roughness: 0.12,
-        metalness: 0.05,
+        color: 0x0ea5e9,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.34,
+        roughness: 0.1,
+        metalness: 0.06,
         transparent: true,
-        opacity: 0.68
+        opacity: 0.78
       })
     );
     waterStreamMaterials.push(mat);

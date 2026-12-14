@@ -103,17 +103,17 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
 
     // Subtle double horizontal floor window bands (makes each structural bay look tall & detailed)
     const drawWindowBand = (x: number, y: number, w: number, h: number) => {
-      fCtx.fillStyle = '#0f2338';
+      fCtx.fillStyle = '#071526';
       fCtx.fillRect(x, y, w, h);
       // Subtle glass reflection highlight
       const wg = fCtx.createLinearGradient(x, y, x + w, y + h);
-      wg.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-      wg.addColorStop(0.5, 'rgba(14, 165, 233, 0.08)');
-      wg.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
+      wg.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+      wg.addColorStop(0.5, 'rgba(14, 165, 233, 0.14)');
+      wg.addColorStop(1, 'rgba(255, 255, 255, 0.22)');
       fCtx.fillStyle = wg;
       fCtx.fillRect(x + 2, y + 2, w - 4, h - 4);
       // Mullion dividers
-      fCtx.fillStyle = '#94a3b8';
+      fCtx.fillStyle = '#64748b';
       const divs = Math.max(2, Math.round(w / 46));
       for (let d = 1; d < divs; d++) {
         fCtx.fillRect(x + (w / divs) * d - 1.5, y, 3, h);
@@ -194,7 +194,7 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   if (fyCtx) {
     fyCtx.fillStyle = '#f8fafc';
     fyCtx.fillRect(0, 0, 512, 128);
-    fyCtx.fillStyle = '#1d4ed8';
+    fyCtx.fillStyle = '#153fb3';
     const tileW = 128;
     for (let x = 0; x < 512; x += tileW) {
       fyCtx.beginPath();
@@ -206,7 +206,7 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
       fyCtx.fill();
     }
     // Top & bottom concrete trim lines
-    fyCtx.fillStyle = '#cbd5e1';
+    fyCtx.fillStyle = '#94a3b8';
     fyCtx.fillRect(0, 0, 512, 8);
     fyCtx.fillRect(0, 120, 512, 8);
   }
@@ -217,27 +217,27 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   flyoverDiamondMap.repeat.set(16, 1);
   flyoverDiamondMap.anisotropy = maxAniso;
 
-  // 6. Realistic Multi-Lane Asphalt Road Texture
+  // 6. Realistic Multi-Lane Deep Asphalt Road Texture
   const roadCanvas = document.createElement('canvas');
   roadCanvas.width = 512;
   roadCanvas.height = 512;
   const rCtx = roadCanvas.getContext('2d');
   if (rCtx) {
     const rand = seededRand(8813);
-    rCtx.fillStyle = '#2d3542';
+    rCtx.fillStyle = '#1c232e';
     rCtx.fillRect(0, 0, 512, 512);
 
     // Asphalt mineral aggregate grain
     for (let i = 0; i < 7000; i++) {
       const x = rand() * 512;
       const y = rand() * 512;
-      const g = Math.floor(38 + rand() * 34);
+      const g = Math.floor(20 + rand() * 26);
       rCtx.fillStyle = `rgb(${g}, ${g + 4}, ${g + 10})`;
       rCtx.fillRect(x, y, 2, 2);
     }
 
     // Crisp outer shoulder edges
-    rCtx.fillStyle = '#e2e8f0';
+    rCtx.fillStyle = '#f8fafc';
     rCtx.fillRect(0, 18, 512, 8);
     rCtx.fillRect(0, 486, 512, 8);
 
@@ -247,7 +247,7 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
     rCtx.fillRect(0, 259, 512, 5);
 
     // Dashed lane stripes on upper & lower lanes
-    rCtx.fillStyle = '#f1f5f9';
+    rCtx.fillStyle = '#f8fafc';
     for (let x = 20; x < 512; x += 96) {
       rCtx.fillRect(x, 128, 52, 6);
       rCtx.fillRect(x, 378, 52, 6);
@@ -301,13 +301,13 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   const pCtx = plazaCanvas.getContext('2d');
   if (pCtx) {
     const rand = seededRand(9012);
-    pCtx.fillStyle = '#d8dee6';
+    pCtx.fillStyle = '#9aa6b8';
     pCtx.fillRect(0, 0, 512, 512);
     for (let gx = 0; gx < 8; gx++) {
       for (let gy = 0; gy < 8; gy++) {
-        const delta = Math.floor((rand() - 0.5) * 14);
-        const base = 216 + delta;
-        pCtx.fillStyle = `rgb(${base}, ${base + 3}, ${base + 6})`;
+        const delta = Math.floor((rand() - 0.5) * 18);
+        const base = 172 + delta;
+        pCtx.fillStyle = `rgb(${base}, ${base + 6}, ${base + 14})`;
         pCtx.fillRect(gx * 64 + 1, gy * 64 + 1, 62, 62);
       }
     }
@@ -405,18 +405,18 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   const contactShadowMap = track(new THREE.CanvasTexture(shadowCanvas));
   contactShadowMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 12. Sky Dome
+  // 12. Crystal-Clear Deep Azure Sky Dome (Zero Horizon Fog)
   const skyCanvas = document.createElement('canvas');
   skyCanvas.width = 32;
   skyCanvas.height = 512;
   const skyCtx = skyCanvas.getContext('2d');
   if (skyCtx) {
     const grad = skyCtx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.0, '#3b82c4');
-    grad.addColorStop(0.32, '#8cc5eb');
-    grad.addColorStop(0.50, '#e5f1fb');
-    grad.addColorStop(0.65, '#e2e8f0');
-    grad.addColorStop(1.0, '#cbd5e1');
+    grad.addColorStop(0.0, '#0c3c78');
+    grad.addColorStop(0.28, '#1a66b3');
+    grad.addColorStop(0.49, '#53a5e3');
+    grad.addColorStop(0.56, '#1e293b');
+    grad.addColorStop(1.0, '#0f172a');
     skyCtx.fillStyle = grad;
     skyCtx.fillRect(0, 0, 32, 512);
   }

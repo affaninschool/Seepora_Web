@@ -51,10 +51,10 @@ export function buildNabannaBuilding(
   // --- Shared PBR Materials ---
   const groundMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xdbe2ea,
+      color: 0xb6c3d4,
       map: textures.plazaTileMap,
-      roughness: 0.9,
-      metalness: 0.03
+      roughness: 0.88,
+      metalness: 0.04
     })
   );
 
@@ -62,36 +62,36 @@ export function buildNabannaBuilding(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.asphaltRoadMap,
-      roughness: 0.86,
-      metalness: 0.05
+      roughness: 0.82,
+      metalness: 0.08
     })
   );
 
   const concreteMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf4f6f9,
+      color: 0xf1f5f9,
       map: textures.concreteAlbedo,
       bumpMap: textures.concreteBump,
       bumpScale: 0.014,
-      roughness: 0.78,
-      metalness: 0.04
+      roughness: 0.74,
+      metalness: 0.05
     })
   );
 
   const darkConcreteMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x64748b,
+      color: 0x3b485c,
       map: textures.concreteAlbedo,
-      roughness: 0.84,
-      metalness: 0.06
+      roughness: 0.8,
+      metalness: 0.08
     })
   );
 
   const metalPoleMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      roughness: 0.32,
-      metalness: 0.78
+      color: 0x64748b,
+      roughness: 0.28,
+      metalness: 0.82
     })
   );
 
@@ -122,10 +122,10 @@ export function buildNabannaBuilding(
 
   const nabannaSkyBlueMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x82c4ee,
+      color: 0x5ab1e8,
       map: textures.concreteAlbedo,
-      roughness: 0.52,
-      metalness: 0.1,
+      roughness: 0.46,
+      metalness: 0.12,
       transparent: true,
       opacity: 1.0
     })
@@ -133,9 +133,9 @@ export function buildNabannaBuilding(
 
   const nabannaRoyalBlueMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x1d4ed8,
-      roughness: 0.44,
-      metalness: 0.22,
+      color: 0x1542b5,
+      roughness: 0.38,
+      metalness: 0.24,
       transparent: true,
       opacity: 1.0
     })
@@ -143,9 +143,9 @@ export function buildNabannaBuilding(
 
   const slabMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xdce2e8,
+      color: 0xcbd5e1,
       map: textures.concreteAlbedo,
-      roughness: 0.72,
+      roughness: 0.7,
       metalness: 0.06,
       transparent: true,
       opacity: 1.0
@@ -154,9 +154,9 @@ export function buildNabannaBuilding(
 
   const aluminumMullionMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      roughness: 0.28,
-      metalness: 0.78,
+      color: 0x94a3b8,
+      roughness: 0.26,
+      metalness: 0.8,
       transparent: true,
       opacity: 1.0
     })
@@ -164,15 +164,15 @@ export function buildNabannaBuilding(
 
   const exteriorGlassMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0x1e6091,
+      color: 0x0f4c81,
       map: textures.curtainGlassMap,
-      roughness: 0.08,
-      metalness: 0.18,
-      envMapIntensity: 1.5,
+      roughness: 0.06,
+      metalness: 0.2,
+      envMapIntensity: 1.6,
       clearcoat: isSoftwareGl ? 0 : 0.9,
       clearcoatRoughness: 0.06,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
       depthWrite: true
     })
   );
@@ -429,22 +429,22 @@ export function buildNabannaBuilding(
   };
 
   // Vehicles along main foreground road & elevated flyover
-  createVehicle('bus', 0xf59e0b, 10.6, 0.02, 2.2, 1, 0.1);
-  createVehicle('van', 0x1e3a8a, 11.4, 0.02, 3.1, 1, 0.55);
-  createVehicle('sedan', 0xdc2626, 8.2, 0.02, 2.8, -1, 0.3);
-  createVehicle('sedan', 0xe2e8f0, flyoverY + 0.14, flyoverY + 0.14, 3.4, 1, 0.72);
+  createVehicle('bus', 0xea8c00, 10.6, 0.02, 2.2, 1, 0.1);
+  createVehicle('van', 0x172554, 11.4, 0.02, 3.1, 1, 0.55);
+  createVehicle('sedan', 0xb91c1c, 8.2, 0.02, 2.8, -1, 0.3);
+  createVehicle('sedan', 0xcbd5e1, flyoverY + 0.14, flyoverY + 0.14, 3.4, 1, 0.72);
   // Fix laneZ on flyover sedan:
   vehicles[vehicles.length - 1].laneZ = 7.6;
   vehicles[vehicles.length - 1].group.position.z = 7.6;
 
   // --- 3. Realistic Multi-Cluster Organic Trees (Matching Lush Courtyard Canopy in Photo) ---
   const barkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.92, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({ color: 0x422a1d, roughness: 0.9, metalness: 0.02 })
   );
   const leafPalette = [
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x2f6830, roughness: 0.86, metalness: 0.02 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x427c3a, roughness: 0.84, metalness: 0.02 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x558b3e, roughness: 0.85, metalness: 0.02 }))
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x1b4d23, roughness: 0.82, metalness: 0.02 })),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x27662b, roughness: 0.8, metalness: 0.02 })),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x377d32, roughness: 0.82, metalness: 0.02 }))
   ];
 
   const trunkBaseGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.2, 1.5, 9));
