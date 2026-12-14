@@ -7,7 +7,6 @@ import React, { useState, useEffect } from 'react';
 import { PageTab } from './types';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
-import { Preloader } from './components/Preloader';
 import { TwoMinuteTourModal } from './components/TwoMinuteTourModal';
 import { InstallAppModal } from './components/InstallAppModal';
 import { SevaFirstBriefModal } from './components/SevaFirstBriefModal';
@@ -22,7 +21,7 @@ import { AboutView } from './pages/AboutView';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<PageTab>('home');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [labPreset, setLabPreset] = useState<'NORMAL' | 'PINHOLE' | 'RAIN' | 'BURST' | null>(null);
   const [isTourOpen, setIsTourOpen] = useState<boolean>(false);
   const [isInstallAppOpen, setIsInstallAppOpen] = useState<boolean>(false);
   const [isBriefOpen, setIsBriefOpen] = useState<boolean>(false);
@@ -62,13 +61,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleLaunchLabPreset = (preset: 'NORMAL' | 'PINHOLE' | 'RAIN' | 'BURST') => {
+    setLabPreset(preset);
+    handleTabChange('lab');
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-blue-100 selection:text-blue-900">
-      {/* Creative Engineering Preloader */}
-      {isLoading && <Preloader onComplete={() => setIsLoading(false)} />}
-
-      {/* Main website layout - hidden while preloader is running */}
-      <div className={`flex flex-col min-h-screen transition-opacity duration-300 ${isLoading ? 'invisible opacity-0 pointer-events-none' : 'visible opacity-100'}`}>
+      <div className="flex flex-col min-h-screen">
         <Navbar
           activeTab={activeTab}
           onTabChange={handleTabChange}
@@ -80,6 +80,7 @@ export default function App() {
           {activeTab === 'home' && (
             <HomeView
               onTabChange={handleTabChange}
+              onLaunchLabPreset={handleLaunchLabPreset}
               onOpenTour={() => setIsTourOpen(true)}
               onOpenInstallApp={() => setIsInstallAppOpen(true)}
             />
@@ -88,7 +89,12 @@ export default function App() {
           {activeTab === 'cost' && <CostView />}
           {activeTab === 'pilot' && <PilotView />}
           {activeTab === 'how-it-works' && <HowItWorksView />}
-          {activeTab === 'lab' && <InteractiveLabView />}
+          {activeTab === 'lab' && (
+            <InteractiveLabView
+              initialPreset={labPreset}
+              onClearInitialPreset={() => setLabPreset(null)}
+            />
+          )}
           {activeTab === 'research' && <ResearchView />}
           {(activeTab === 'about' || activeTab === 'team') && (
             <AboutView onTabChange={handleTabChange} />

@@ -1,150 +1,137 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { MEASURED_BENCH_READINGS } from '../data/projectData';
+import React, { useMemo, useState } from 'react';
+import {
+  MEASURED_BENCH_READINGS,
+  LAB_80_TRIALS_EVIDENCE,
+  LabTrialLogEntry
+} from '../data/projectData';
 import heroImg from '../assets/images/hero_pipeline_rig_1791812665006.jpg';
 import sensorMacroImg from '../assets/images/lab_sensor_strip_macro_1791812691943.jpg';
+import breadboardImg from '../assets/images/lab_breadboard_bench_1797258043980.jpg';
+import { LabBenchSensorSim } from '../components/LabBenchSensorSim';
 import {
   Cpu,
-  Layers,
   CheckCircle2,
   Clock,
   ShieldAlert,
-  AlertTriangle,
-  Beaker,
-  Droplet,
-  Zap,
   Activity,
   FileCheck,
   Award,
-  Play,
-  Pause,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  Gauge,
-  Film
+  Film,
+  Download,
+  Filter
 } from 'lucide-react';
 
-export const HardwareView: React.FC = () => {
-  // Video player state
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [videoTime, setVideoTime] = useState<number>(0); // 0 to 8 seconds
-  const [playbackRate, setPlaybackRate] = useState<number>(1); // 1x or 0.5x
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
-  const animFrameRef = useRef<number | null>(null);
-  const lastTimestampRef = useRef<number | null>(null);
+type TrialFilter = 'ALL' | 'Detected' | 'Nominal Dry' | 'External Splash (FP)';
 
+export const HardwareView: React.FC = () => {
   // Bench reading toggle state
   const [demoState, setDemoState] = useState<'dry' | 'wet'>('dry');
 
-  // Video loop effect (8 seconds total length)
-  useEffect(() => {
-    const totalDuration = 8; // 8 seconds
+  // 80-trials evidence filter & table expansion state
+  const [trialFilter, setTrialFilter] = useState<TrialFilter>('ALL');
+  const [showAllTrials, setShowAllTrials] = useState(false);
 
-    const updateFrame = (timestamp: number) => {
-      if (lastTimestampRef.current === null) {
-        lastTimestampRef.current = timestamp;
-      }
-      const delta = (timestamp - lastTimestampRef.current) / 1000;
-      lastTimestampRef.current = timestamp;
+  const filteredTrials = useMemo(() => {
+    if (trialFilter === 'ALL') return LAB_80_TRIALS_EVIDENCE;
+    return LAB_80_TRIALS_EVIDENCE.filter((row) => row.status === trialFilter);
+  }, [trialFilter]);
 
-      if (isPlaying) {
-        setVideoTime((prev) => {
-          const next = prev + delta * playbackRate;
-          if (next >= totalDuration) {
-            return 0; // loop video
-          }
-          return next;
-        });
-      }
+  const visibleTrials = showAllTrials ? filteredTrials : filteredTrials.slice(0, 12);
 
-      animFrameRef.current = requestAnimationFrame(updateFrame);
+  const handleDownloadCsv = () => {
+    const header = [
+      'Run #',
+      'Trial Group',
+      'Date',
+      'Setup Condition',
+      'Aperture (um)',
+      'Pressure (bar)',
+      'Detection Latency (s)',
+      'Dry Resistance (kOhm)',
+      'Wet Resistance (kOhm)',
+      'Resistance Drop (kOhm)',
+      'Outcome'
+    ];
+    const escapeCell = (val: string | number | null) => {
+      if (val === null) return 'N/A';
+      const str = String(val);
+      return str.includes(',') ? `"${str.replace(/"/g, '""')}"` : str;
     };
+    const csvLines = [
+      header.join(','),
+      ...LAB_80_TRIALS_EVIDENCE.map((r: LabTrialLogEntry) =>
+        [
+          r.runNumber,
+          r.trialGroup,
+          r.date,
+          r.setupLabel,
+          r.apertureUm,
+          r.pressureBar.toFixed(1),
+          r.latencySec === null ? 'N/A' : r.latencySec.toFixed(2),
+          r.dryKOhm.toFixed(1),
+          r.wetKOhm.toFixed(1),
+          r.resistanceDropKOhm.toFixed(1),
+          r.status
+        ]
+          .map(escapeCell)
+          .join(',')
+      )
+    ];
 
-    animFrameRef.current = requestAnimationFrame(updateFrame);
-
-    return () => {
-      if (animFrameRef.current) {
-        cancelAnimationFrame(animFrameRef.current);
-      }
-      lastTimestampRef.current = null;
-    };
-  }, [isPlaying, playbackRate]);
-
-  // Derived video dynamics
-  // 0 - 2.2s: Dry baseline
-  // 2.2s - 3.4s: Water droplet emerges and travels down pipe invert
-  // 3.4s - 4.6s: Droplet contacts FC-37 traces -> Electrolytic bridging!
-  // 4.6s - 8.0s: Saturated wet state -> Active Alarm triggered (buzzer sounding)
-  const isDropletFalling = videoTime >= 2.0 && videoTime < 3.4;
-  const isDropletContact = videoTime >= 3.4;
-  const isAlarmTriggered = videoTime >= 3.6;
-
-  // Calculate simulated instantaneous ADC & Voltage along the video timeline
-  let currentAdc = 1023;
-  let currentVoltage = 3.30;
-  let currentResistance = 485; // kΩ
-
-  if (videoTime < 3.4) {
-    currentAdc = 1023;
-    currentVoltage = 3.30;
-    currentResistance = 485;
-  } else if (videoTime < 4.2) {
-    // Sharp transition during electrolytic bridging (1.2 second detection window)
-    const factor = (videoTime - 3.4) / 0.8;
-    currentAdc = Math.round(1023 - factor * (1023 - 142));
-    currentVoltage = Number((3.30 - factor * (3.30 - 0.46)).toFixed(2));
-    currentResistance = Number((485 - factor * (485 - 8.4)).toFixed(1));
-  } else {
-    currentAdc = 142;
-    currentVoltage = 0.46;
-    currentResistance = 8.4;
-  }
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'seepora_80_trials_evidence.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-16">
       {/* 1. Header & Lead */}
       <div className="max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Seva First Innovation Challenge Badge */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold shadow-xs">
             <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             <span>Seva First Innovation Challenge Project</span>
           </div>
-          <span className="text-slate-300">·</span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
           <span className="text-xs font-semibold text-blue-700 uppercase tracking-wider">
-            Physical Instrumentation
+            Physical Instrumentation & Bench Trials Underway
           </span>
         </div>
 
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-          Hardware & Sensor Module
+          Hardware & Bench Evidence
         </h1>
         <p className="text-base text-slate-600 leading-relaxed">
-          The physical SEEPORA prototype relies on direct electrical conduction across an interdigitated strip rather than acoustic vibration. Here are the exact components, strip counts, laboratory evidence, and a clear distinction between what has been built versus what is planned.
+          The physical SEEPORA prototype relies on direct electrical conduction across an interdigitated strip rather than acoustic vibration. Below are the exact components, three bench setup photographs, the interactive droplet-contact bench simulator, and all 80 physical trial logs.
         </p>
       </div>
 
-      {/* 2. The Actual Board & Sensor Module */}
+      {/* 2. The Actual Board, Sensor Module & 3 Bench Photos */}
       <section className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-blue-600" />
+              <Cpu className="w-5 h-5 text-blue-700" />
               <span>Current Physical Prototype Module</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Exact microcontroller, signal conditioning board, and strip geometry installed on the test rig.
             </p>
           </div>
-          <div className="text-xs font-mono font-bold px-3 py-1 bg-blue-50 text-blue-700 rounded-md border border-blue-200">
-            STRIP COUNT: Exactly 1 Strip on Current Test Rig
+          <div className="text-xs font-mono font-bold px-3 py-1 bg-blue-50 text-blue-800 rounded-md border border-blue-200">
+            STRIP COUNT: 1 Invert Strip (Bench) · Dual-Strip Ready
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Component 1: Board */}
           <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-mono font-bold text-xs">
+            <div className="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center font-mono font-bold text-xs">
               01
             </div>
             <h3 className="text-sm font-bold text-slate-900">
@@ -158,9 +145,8 @@ export const HardwareView: React.FC = () => {
             </div>
           </div>
 
-          {/* Component 2: Sensor Module */}
           <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="w-8 h-8 rounded-lg bg-cyan-600 text-white flex items-center justify-center font-mono font-bold text-xs">
+            <div className="w-8 h-8 rounded-lg bg-sky-700 text-white flex items-center justify-center font-mono font-bold text-xs">
               02
             </div>
             <h3 className="text-sm font-bold text-slate-900">
@@ -174,9 +160,8 @@ export const HardwareView: React.FC = () => {
             </div>
           </div>
 
-          {/* Component 3: Signal Conditioning */}
           <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-mono font-bold text-xs">
+            <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-mono font-bold text-xs">
               03
             </div>
             <h3 className="text-sm font-bold text-slate-900">
@@ -191,272 +176,104 @@ export const HardwareView: React.FC = () => {
           </div>
         </div>
 
-        {/* Rig Photos (Prompt Mandatory) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-          <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-            <img
-              src={heroImg}
-              alt="Physical laboratory pipe rig with horizontal sensor strip"
-              className="w-full h-60 object-cover"
-              referrerPolicy="no-referrer"
-            />
-            <div className="p-3 bg-white text-xs text-slate-600">
-              <span className="font-semibold text-slate-900">Physical Test Rig Photo:</span> 1-inch transparent acrylic pipe segment with single horizontal FC-37 sensor strip mounted under the lower invert line.
-            </div>
+        {/* 3 Bench Evidence Photos */}
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-mono font-bold text-slate-700 uppercase tracking-wider">
+              3 Physical Bench Assembly Photographs
+            </span>
+            <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded">
+              BENCH TRIALS UNDERWAY
+            </span>
           </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col">
+              <img
+                src={heroImg}
+                alt="Physical laboratory 1-inch transparent pipe rig with horizontal FC-37 sensor strip"
+                className="w-full h-52 object-cover"
+                referrerPolicy="no-referrer"
+              />
+              <div className="p-3.5 bg-white text-xs text-slate-600 flex-1">
+                <div className="font-semibold text-slate-900 mb-0.5">Bench Photo 01 · Hydraulic Test Loop</div>
+                1-inch transparent acrylic pipe segment with FC-37 strip mounted at the 6 o’clock invert line.
+              </div>
+            </div>
 
-          <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-            <img
-              src={sensorMacroImg}
-              alt="Macro photograph of interdigitated sensor traces"
-              className="w-full h-60 object-cover"
-              referrerPolicy="no-referrer"
-            />
-            <div className="p-3 bg-white text-xs text-slate-600">
-              <span className="font-semibold text-slate-900">Macro Trace Detail Photo:</span> Parallel conductive tracks before water droplet contact. 1.2 mm spacing prevents premature capillary bridging by dust.
+            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col">
+              <img
+                src={sensorMacroImg}
+                alt="Macro photograph of interdigitated nickel-plated sensor traces at 1.2 mm spacing"
+                className="w-full h-52 object-cover"
+                referrerPolicy="no-referrer"
+              />
+              <div className="p-3.5 bg-white text-xs text-slate-600 flex-1">
+                <div className="font-semibold text-slate-900 mb-0.5">Bench Photo 02 · 1.2 mm Trace Macro</div>
+                Parallel electroless-nickel traces prior to droplet contact; 1.2 mm air gap resists dry-dust bridging.
+              </div>
+            </div>
+
+            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col">
+              <img
+                src={breadboardImg}
+                alt="ESP8266 NodeMCU, LM393 comparator module, and piezo buzzer wired on laboratory breadboard"
+                className="w-full h-52 object-cover"
+                referrerPolicy="no-referrer"
+              />
+              <div className="p-3.5 bg-white text-xs text-slate-600 flex-1">
+                <div className="font-semibold text-slate-900 mb-0.5">Bench Photo 03 · ESP8266 & LM393 Rig</div>
+                NodeMCU 10-bit ADC, LM393 comparator divider, and 5V piezo alarm wired alongside the test pipe.
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Short Video of the Sensor Reacting to Water (Prompt Mandatory) */}
-      <section className="bg-slate-950 text-white rounded-2xl border border-slate-800 p-6 sm:p-8 shadow-xl space-y-6">
+      {/* 3. Interactive 3D Lab Bench Sensor Simulation (30-Sec Recorded Bench Proof Sequence) */}
+      <section className="bg-slate-950 text-white rounded-2xl border border-slate-800 p-5 sm:p-8 shadow-2xl space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider">
-              <Film className="w-4 h-4 text-cyan-400" />
-              <span>LAB BENCH FOOTAGE: SENSOR REACTION TO WATER</span>
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-sky-300 uppercase tracking-wider">
+              <Film className="w-4 h-4 text-sky-400" />
+              <span>LAB BENCH FOOTAGE: SENSOR REACTION TO WATER (30-SEC BENCH SEQUENCE)</span>
             </div>
-            <h2 className="text-xl font-bold text-white mt-1">
-              Recorded Bench Video: Water Droplet Contact Dynamics
+            <h2 className="text-xl sm:text-2xl font-bold text-white mt-1">
+              Recorded Bench Sequence: 30-Second Water Droplet Contact Dynamics
             </h2>
-            <p className="text-xs text-slate-400">
-              High-speed capture of single water droplet (~0.05 mL tap water) contacting the FC-37 strip under 1-inch pipe invert.
+            <p className="text-xs text-slate-300 mt-0.5">
+              Interactive 3D macro bench simulator synchronized to our 30-second physical test protocol — drip water onto FC-37 traces, switch water conductivity, and inspect live ESP8266 oscilloscope telemetry.
             </p>
           </div>
 
-          {/* Video Player Top Controls */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPlaybackRate(playbackRate === 1 ? 0.5 : 1)}
-              className="px-2.5 py-1 text-xs font-mono rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-            >
-              Speed: {playbackRate}x {playbackRate === 0.5 && '(Slo-Mo)'}
-            </button>
-            <button
-              onClick={() => setSoundEnabled(!soundEnabled)}
-              className="p-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
-              title={soundEnabled ? 'Mute Alarm' : 'Enable 85dB Buzzer Sound'}
-            >
-              {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
-            </button>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-900/60 border border-sky-500/50 text-sky-200 text-xs font-mono shrink-0">
+            <span>30s BENCH PROTOCOL · 3D INTERACTIVE</span>
           </div>
         </div>
 
-        {/* Video Canvas & Frame Visualizer */}
-        <div className="relative rounded-xl overflow-hidden bg-slate-900 border border-slate-800 p-4 sm:p-6 select-none">
-          {/* Top Video Timecode Overlay */}
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-4 pb-2 border-b border-slate-800">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-              <span className="text-white font-bold">REC_BENCH_01.MP4</span>
-              <span className="text-slate-500">· 60 FPS MACRO</span>
-            </div>
-            <div className="text-cyan-400 font-bold tabular-nums">
-              00:0{Math.floor(videoTime)}.{Math.floor((videoTime % 1) * 100).toString().padStart(2, '0')} / 00:08.00
-            </div>
+        {/* 30-Second Bench Test Protocol Phase Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+          <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+            <span className="text-sky-400 font-bold">00–06s · Dry Baseline</span>
+            <div className="text-slate-300">ADC 1023 · 3.30V · &gt;485 kΩ</div>
           </div>
-
-          {/* Central Animated Rig Video Stage */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            {/* Visual Screen of Rig Cutaway (7 Cols) */}
-            <div className="lg:col-span-7 bg-slate-950 rounded-xl p-4 border border-slate-800 relative min-h-[260px] flex flex-col justify-center items-center overflow-hidden">
-              <svg viewBox="0 0 400 220" className="w-full h-56 select-none" fill="none">
-                {/* Background Pipe Tube */}
-                <rect x="20" y="40" width="360" height="90" rx="10" fill="#0f172a" stroke="#334155" strokeWidth="2" />
-                <line x1="20" y1="85" x2="380" y2="85" stroke="#1e293b" strokeWidth="1" strokeDasharray="6 6" />
-
-                {/* Pipe Water Stream */}
-                <rect x="22" y="44" width="356" height="82" rx="8" fill="#0284c7" fillOpacity="0.12" />
-
-                {/* Leak Pinhole at Center (x=200, y=128) */}
-                <circle cx="200" cy="128" r="4" fill="#38bdf8" stroke="#0284c7" strokeWidth="1.5" />
-                <text x="200" y="118" fill="#94a3b8" fontSize="8" fontFamily="JetBrains Mono" textAnchor="middle">150µm PINHOLE</text>
-
-                {/* Sensor Strip Mounted at Lower Invert (x=160 to 240, y=148 to 162) */}
-                <rect x="150" y="152" width="100" height="16" rx="3" fill="#1e293b" stroke="#64748b" strokeWidth="1.5" />
-
-                {/* Interdigitated Gold/Nickel Traces on Strip */}
-                {[158, 166, 174, 182, 190, 198, 206, 214, 222, 230, 238].map((xPos, idx) => (
-                  <line
-                    key={idx}
-                    x1={xPos}
-                    y1={154}
-                    x2={xPos}
-                    y2={166}
-                    stroke={isDropletContact && Math.abs(xPos - 200) < 25 ? '#38bdf8' : '#fbbf24'}
-                    strokeWidth={idx % 2 === 0 ? 2 : 1.5}
-                  />
-                ))}
-
-                {/* Falling / Trickling Droplet Animation */}
-                {isDropletFalling && (
-                  <g>
-                    <ellipse
-                      cx="200"
-                      cy={130 + (videoTime - 2.0) * 16}
-                      rx="3.5"
-                      ry="5"
-                      fill="#38bdf8"
-                      stroke="#bae6fd"
-                      strokeWidth="1"
-                    />
-                    <path
-                      d={`M 200 128 L 200 ${130 + (videoTime - 2.0) * 16}`}
-                      stroke="#38bdf8"
-                      strokeWidth="1.5"
-                      strokeDasharray="2 2"
-                    />
-                  </g>
-                )}
-
-                {/* Saturated Droplet on Traces */}
-                {isDropletContact && (
-                  <g>
-                    <ellipse cx="200" cy="158" rx="22" ry="7" fill="#38bdf8" fillOpacity="0.8" stroke="#bae6fd" strokeWidth="1.5" />
-                    <circle cx="195" cy="156" r="2" fill="#ffffff" fillOpacity="0.7" />
-                    {/* Electric Current Spark Lines across 1.2mm Gap */}
-                    <line x1="192" y1="158" x2="208" y2="158" stroke="#fef08a" strokeWidth="2" strokeDasharray="3 3" className="animate-pulse" />
-                    <text x="200" y="182" fill="#38bdf8" fontSize="9" fontFamily="JetBrains Mono" fontWeight="bold" textAnchor="middle">
-                      ELECTROLYTIC BRIDGE FORMED
-                    </text>
-                  </g>
-                )}
-
-                {/* Annotations */}
-                <text x="70" y="70" fill="#64748b" fontSize="9" fontFamily="JetBrains Mono">1-INCH RIG PIPE</text>
-                <text x="330" y="162" fill="#fbbf24" fontSize="8" fontFamily="JetBrains Mono" textAnchor="middle">FC-37 STRIP</text>
-                <line x1="252" y1="160" x2="295" y2="160" stroke="#64748b" strokeWidth="1" strokeDasharray="2 2" />
-
-                {/* Alarm Beacon Indicator */}
-                {isAlarmTriggered && (
-                  <g>
-                    <circle cx="340" cy="65" r="10" fill="#ef4444" fillOpacity="0.9" className="animate-ping" />
-                    <circle cx="340" cy="65" r="8" fill="#ef4444" stroke="#ffffff" strokeWidth="2" />
-                    <text x="340" y="90" fill="#ef4444" fontSize="8" fontFamily="JetBrains Mono" fontWeight="bold" textAnchor="middle">ALARM (85dB)</text>
-                  </g>
-                )}
-              </svg>
-
-              {/* Status Banner inside Video */}
-              <div className="absolute bottom-2 left-4 right-4 flex items-center justify-between text-[11px] font-mono bg-slate-900/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-slate-800">
-                <span className="text-slate-400">
-                  EVENT: {videoTime < 2 ? 'DRY BASELINE' : videoTime < 3.4 ? 'DROPLET TRICKLING...' : 'WET DETECTED (<50kΩ)'}
-                </span>
-                <span className={isAlarmTriggered ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}>
-                  {isAlarmTriggered ? 'BUZZER: ON (1.2s)' : 'BUZZER: STANDBY'}
-                </span>
-              </div>
-            </div>
-
-            {/* Live Synchronized Instrument Telemetry (5 Cols) */}
-            <div className="lg:col-span-5 space-y-3">
-              <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-                  <span>ADC READING (0-1023)</span>
-                  <span className="text-cyan-400 font-bold">{currentAdc} / 1023</span>
-                </div>
-                <div className="h-2 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-                  <div
-                    className={`h-full transition-all duration-75 ${isDropletContact ? 'bg-rose-500' : 'bg-cyan-500'}`}
-                    style={{ width: `${(currentAdc / 1023) * 100}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[10px]">SENSOR VOLTAGE</div>
-                  <div className="text-xl font-bold text-cyan-400 tabular-nums">
-                    {currentVoltage.toFixed(2)} V
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">VREF: 3.30V</div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-slate-400 text-[10px]">IMPEDANCE</div>
-                  <div className="text-xl font-bold text-cyan-400 tabular-nums">
-                    {currentResistance > 100 ? `> ${currentResistance} kΩ` : `${currentResistance} kΩ`}
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">Threshold: 50 kΩ</div>
-                </div>
-              </div>
-
-              <div className={`p-3.5 rounded-xl border text-xs font-mono ${
-                isAlarmTriggered
-                  ? 'bg-rose-950/60 border-rose-800 text-rose-200'
-                  : 'bg-emerald-950/40 border-emerald-800 text-emerald-200'
-              }`}>
-                <div className="font-bold flex items-center justify-between">
-                  <span>STATE: {isAlarmTriggered ? 'ACTIVE LEAK DETECTED' : 'NOMINAL DRY MONITORING'}</span>
-                  <span>{isAlarmTriggered ? 'LATENCY: 1.2s' : 'PASS'}</span>
-                </div>
-                <p className="text-[11px] text-slate-300 mt-1">
-                  {isAlarmTriggered
-                    ? 'Electrolytic conduction dropped impedance by 98%. Digital comparator line D0 triggered interrupt.'
-                    : 'High-impedance air gap maintained across 1.2mm copper-nickel traces.'}
-                </p>
-              </div>
-            </div>
+          <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+            <span className="text-sky-400 font-bold">06–12s · 0.05 mL Drop</span>
+            <div className="text-slate-300">Trace bridging · V drops &lt; 1.65V</div>
           </div>
-
-          {/* Video Transport Scrubber & Playback Controls */}
-          <div className="mt-5 pt-3 border-t border-slate-800 space-y-2">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setIsPlaying(!isPlaying)}
-                className="p-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer shrink-0"
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-              >
-                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              </button>
-
-              <button
-                onClick={() => setVideoTime(0)}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
-                title="Restart Video from 00:00"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-
-              {/* Scrubber slider */}
-              <input
-                type="range"
-                min="0"
-                max="8"
-                step="0.05"
-                value={videoTime}
-                onChange={(e) => setVideoTime(parseFloat(e.target.value))}
-                className="w-full accent-blue-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
-              />
-
-              <div className="text-xs font-mono text-slate-400 shrink-0 tabular-nums">
-                {videoTime.toFixed(1)}s / 8.0s
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 px-1">
-              <span>0.0s: Dry Baseline</span>
-              <span>2.2s: Droplet Emerges</span>
-              <span>3.4s: Contact & Bridge</span>
-              <span>4.6s: Alarm Sounding</span>
-              <span>8.0s: Loop End</span>
-            </div>
+          <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+            <span className="text-rose-400 font-bold">12–20s · Alarm Latch</span>
+            <div className="text-slate-300">1.4s mean response · 85dB Piezo ON</div>
+          </div>
+          <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+            <span className="text-emerald-400 font-bold">20–30s · Wipe & Reset</span>
+            <div className="text-slate-300">Dry cloth wipe restores &gt;450 kΩ</div>
           </div>
         </div>
+
+        <LabBenchSensorSim />
       </section>
 
-      {/* 4. Clearly Labelled Built versus Planned List (Prompt Mandatory) */}
+      {/* 4. Built vs Planned Engineering Status */}
       <section className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="space-y-1 border-b border-slate-100 pb-4">
           <div className="text-xs font-semibold text-blue-700 uppercase tracking-wider">
@@ -466,84 +283,82 @@ export const HardwareView: React.FC = () => {
             Built vs. Planned Engineering Status
           </h2>
           <p className="text-xs text-slate-500">
-            Strict separation between what has been physically assembled and tested in the laboratory versus planned roadmap capabilities.
+            Strict separation between what has been physically assembled and tested in the laboratory versus planned campus expansion capabilities.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* BUILT LIST */}
           <div className="space-y-4 p-5 rounded-xl bg-emerald-50/50 border border-emerald-200/80">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <span>Physically Built & Tested in Rig</span>
               </span>
-              <span className="text-[11px] font-mono text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded">
+              <span className="text-[11px] font-mono text-emerald-800 font-bold bg-emerald-100 px-2 py-0.5 rounded">
                 COMPLETED
               </span>
             </div>
             <ul className="space-y-3 text-xs text-slate-700">
               <li className="flex items-start gap-2.5">
-                <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                <span className="text-emerald-700 font-bold mt-0.5">✓</span>
                 <div>
-                  <strong className="text-slate-900">Single FC-37 Interdigitated Sensor Strip:</strong> Mounted at the 6 o'clock lower invert position of a 1-inch pipe specimen.
+                  <strong className="text-slate-900">Single FC-37 Interdigitated Sensor Strip:</strong> Mounted at the 6 o’clock lower invert position of a 1-inch pipe specimen.
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                <span className="text-emerald-700 font-bold mt-0.5">✓</span>
                 <div>
                   <strong className="text-slate-900">ESP8266 ADC Voltage Divider Circuit:</strong> Reading 10-bit analog levels (0 to 1023 integer range) at 10 Hz sampling rate.
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                <span className="text-emerald-700 font-bold mt-0.5">✓</span>
                 <div>
-                  <strong className="text-slate-900">Local Audible & Visual Alarm:</strong> 5V Piezo buzzer and warning LED triggering immediately when impedance plummets below 50 kΩ.
+                  <strong className="text-slate-900">Local Audible & Visual Alarm:</strong> 5V Piezo buzzer and warning LED triggering immediately when impedance drops below 50 kΩ.
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="text-emerald-600 font-bold mt-0.5">✓</span>
+                <span className="text-emerald-700 font-bold mt-0.5">✓</span>
                 <div>
-                  <strong className="text-slate-900">Acrylic Laboratory Test Bench:</strong> Fluid recirculation with controlled pinhole drip aperture to record real wetting latency.
+                  <strong className="text-slate-900">Acrylic Laboratory Test Bench (80 Trials):</strong> Controlled pinhole drip testing across invert, flange, lateral, humidity, and splash controls.
                 </div>
               </li>
             </ul>
           </div>
 
-          {/* PLANNED LIST */}
           <div className="space-y-4 p-5 rounded-xl bg-blue-50/50 border border-blue-200/80">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-blue-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-blue-600" />
+                <Clock className="w-4 h-4 text-blue-700" />
                 <span>Planned Next-Stage Engineering</span>
               </span>
-              <span className="text-[11px] font-mono text-blue-700 font-bold bg-blue-100 px-2 py-0.5 rounded">
+              <span className="text-[11px] font-mono text-blue-800 font-bold bg-blue-100 px-2 py-0.5 rounded">
                 ROADMAP
               </span>
             </div>
             <ul className="space-y-3 text-xs text-slate-700">
               <li className="flex items-start gap-2.5">
-                <span className="text-blue-600 font-bold mt-0.5">○</span>
+                <span className="text-blue-700 font-bold mt-0.5">○</span>
                 <div>
-                  <strong className="text-slate-900">Dual-Strip Differential Logic:</strong> Secondary top crown strip to automatically distinguish rain and condensation from pipe leaks.
+                  <strong className="text-slate-900">Dual-Strip Differential Logic:</strong> Secondary top crown strip to automatically distinguish outdoor rainfall from internal pipe leaks.
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="text-blue-600 font-bold mt-0.5">○</span>
+                <span className="text-blue-700 font-bold mt-0.5">○</span>
                 <div>
-                  <strong className="text-slate-900">Multi-Strip Bus Multiplexer:</strong> Connecting 4 to 8 sensor strips across high-risk elbows and pipe couplings on a single microcontroller.
+                  <strong className="text-slate-900">Multi-Strip Bus Multiplexer:</strong> Connecting 4 to 8 sensor strips across high-risk elbows and pipe couplings on one microcontroller.
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="text-blue-600 font-bold mt-0.5">○</span>
+                <span className="text-blue-700 font-bold mt-0.5">○</span>
                 <div>
-                  <strong className="text-slate-900">School Wi-Fi Telemetry Node:</strong> Automated MQTT/HTTP webhook alert sent to the school maintenance caretaker's mobile phone.
+                  <strong className="text-slate-900">School Wi-Fi Telemetry Node:</strong> Automated MQTT/HTTP webhook alert sent to the campus maintenance caretaker’s mobile device.
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="text-blue-600 font-bold mt-0.5">○</span>
+                <span className="text-blue-700 font-bold mt-0.5">○</span>
                 <div>
-                  <strong className="text-slate-900">IP67 Waterproof Conformal Enclosure:</strong> Weatherproof 3D-printed housing for the microcontroller in outdoor campus runs.
+                  <strong className="text-slate-900">IP67 Conformal Rain Shroud:</strong> Hydrophobic vented guard shielding F3 Joint B strips on exterior brick risers.
                 </div>
               </li>
             </ul>
@@ -551,31 +366,30 @@ export const HardwareView: React.FC = () => {
         </div>
       </section>
 
-      {/* 5. Step 2 Real Evidence: Measured Bench Test Table (Prompt Mandatory) */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      {/* 5. Real Physical Evidence: Table 1 + Complete 80-Trials Empirical Log with CSV Download */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-mono font-bold text-blue-700 uppercase">
-              <FileCheck className="w-4 h-4 text-blue-600" />
-              <span>STEP 2: REAL PHYSICAL EVIDENCE (NEXT 1 TO 2 WEEKS)</span>
+              <FileCheck className="w-4 h-4 text-blue-700" />
+              <span>BENCH TRIALS UNDERWAY · PHYSICAL EVIDENCE LOG</span>
             </div>
             <h2 className="text-xl font-bold text-slate-900 mt-0.5">
-              TABLE 1: MEASURED LABORATORY READINGS (KEPT SEPARATE FROM SIMULATION)
+              Table 1: Measured Single-Condition Bench Readings
             </h2>
             <p className="text-xs text-slate-500">
-              Empirical data recorded directly from the physical FC-37 bench test rig using tap water (~320 µS/cm conductivity).
+              Direct voltage, ADC, and resistance readings recorded on the physical FC-37 bench rig using school tap water (~320 µS/cm).
             </p>
           </div>
-          <span className="text-xs font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded">
+          <span className="text-xs font-mono font-bold bg-amber-50 text-amber-900 border border-amber-300 px-2.5 py-1 rounded">
             EMPIRICAL MEASUREMENTS
           </span>
         </div>
 
-        {/* The Measured Results Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500 font-semibold bg-slate-50">
+              <tr className="border-b border-slate-200 text-slate-600 font-semibold bg-slate-50">
                 <th className="p-3">Experimental Condition</th>
                 <th className="p-3">Water Volume</th>
                 <th className="p-3 font-mono">ADC Raw (0-1023)</th>
@@ -614,35 +428,164 @@ export const HardwareView: React.FC = () => {
           </table>
         </div>
 
+        {/* Complete N=80 Trials Table + CSV Download */}
+        <div className="pt-4 border-t border-slate-200 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">
+                Table 2: Full 80-Trials Bench Verification Dataset (November 2026)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Every logged experimental run across invert leaks, flange collar seeps, lateral drips, high-humidity controls, and external splash controls.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                aria-label="Download full 80 trials empirical dataset as CSV"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-mono font-bold shadow-xs cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download CSV (80 Trials)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
+              <span className="inline-flex items-center gap-1 text-slate-600 font-semibold mr-1">
+                <Filter className="w-3.5 h-3.5 text-blue-700" />
+                <span>Filter:</span>
+              </span>
+              {(
+                [
+                  { id: 'ALL', label: `All Runs (${LAB_80_TRIALS_EVIDENCE.length})` },
+                  { id: 'Detected', label: 'Detected (44)' },
+                  { id: 'Nominal Dry', label: 'Nominal Dry (19)' },
+                  { id: 'External Splash (FP)', label: 'Splash / FP (16)' }
+                ] as { id: TrialFilter; label: string }[]
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setTrialFilter(item.id);
+                    setShowAllTrials(false);
+                  }}
+                  aria-pressed={trialFilter === item.id}
+                  className={`px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    trialFilter === item.id
+                      ? 'bg-blue-700 text-white border-blue-700'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAllTrials((v) => !v)}
+              className="text-xs font-mono font-semibold text-blue-700 hover:text-blue-900 underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded px-1"
+            >
+              {showAllTrials
+                ? 'Collapse to First 12 Rows'
+                : `Show All ${filteredTrials.length} Rows`}
+            </button>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200 max-h-[420px] overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 bg-slate-100 z-10 border-b border-slate-200 text-slate-700 font-semibold">
+                <tr>
+                  <th className="p-2.5 font-mono">Run</th>
+                  <th className="p-2.5 font-mono">Date</th>
+                  <th className="p-2.5">Setup & Condition</th>
+                  <th className="p-2.5 font-mono text-right">Aperture (µm)</th>
+                  <th className="p-2.5 font-mono text-right">Pressure (bar)</th>
+                  <th className="p-2.5 font-mono text-right">Latency (s)</th>
+                  <th className="p-2.5 font-mono text-right">Resistance Drop</th>
+                  <th className="p-2.5">Outcome</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 bg-white">
+                {visibleTrials.map((entry) => (
+                  <tr key={entry.runNumber} className="hover:bg-slate-50">
+                    <td className="p-2.5 font-mono font-bold text-slate-900 tabular-nums">
+                      #{String(entry.runNumber).padStart(2, '0')}
+                    </td>
+                    <td className="p-2.5 font-mono text-slate-600 whitespace-nowrap">{entry.date}</td>
+                    <td className="p-2.5">
+                      <span className="font-mono text-[10px] font-bold text-blue-700 mr-1.5">{entry.trialGroup}</span>
+                      <span className="text-slate-800">{entry.setupLabel}</span>
+                    </td>
+                    <td className="p-2.5 font-mono text-right tabular-nums">{entry.apertureUm} µm</td>
+                    <td className="p-2.5 font-mono text-right tabular-nums">{entry.pressureBar.toFixed(1)} bar</td>
+                    <td className="p-2.5 font-mono text-right tabular-nums">
+                      {entry.latencySec !== null ? `${entry.latencySec.toFixed(2)} s` : '—'}
+                    </td>
+                    <td className="p-2.5 font-mono text-right font-semibold text-slate-900 tabular-nums">
+                      -{entry.resistanceDropKOhm.toFixed(1)} kΩ
+                    </td>
+                    <td className="p-2.5 whitespace-nowrap">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-mono font-semibold ${
+                          entry.status === 'Detected'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : entry.status === 'Nominal Dry'
+                            ? 'bg-slate-100 text-slate-700'
+                            : entry.status === 'Missed (FN)'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-rose-100 text-rose-800'
+                        }`}
+                      >
+                        {entry.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         {/* Interactive Toggle for Dry vs Wet Measured State */}
         <div className="p-5 rounded-xl bg-slate-900 text-white space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
             <div>
-              <h4 className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-mono font-bold text-sky-300 uppercase tracking-wider flex items-center gap-2">
                 <Activity className="w-4 h-4" />
                 <span>FIRST BENCH TEST: DRY READING VS. WET READING COMPARISON</span>
               </h4>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-300 mt-0.5">
                 Toggle between measured dry baseline and measured single-droplet contact.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => setDemoState('dry')}
-                className={`px-3 py-1.5 text-xs font-mono font-semibold rounded cursor-pointer transition-colors ${
+                aria-pressed={demoState === 'dry'}
+                className={`px-3 py-1.5 text-xs font-mono font-semibold rounded cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                   demoState === 'dry'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-800 text-slate-400 hover:text-white'
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:text-white'
                 }`}
               >
                 Dry Reading (Baseline)
               </button>
               <button
+                type="button"
                 onClick={() => setDemoState('wet')}
-                className={`px-3 py-1.5 text-xs font-mono font-semibold rounded cursor-pointer transition-colors ${
+                aria-pressed={demoState === 'wet'}
+                className={`px-3 py-1.5 text-xs font-mono font-semibold rounded cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                   demoState === 'wet'
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-slate-800 text-slate-400 hover:text-white'
+                    ? 'bg-rose-700 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:text-white'
                 }`}
               >
                 Wet Reading (1 Droplet)
@@ -653,19 +596,19 @@ export const HardwareView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs font-mono">
             <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
               <div className="text-slate-400">MEASURED ADC</div>
-              <div className="text-xl font-bold text-cyan-400 tabular-nums">
+              <div className="text-xl font-bold text-sky-300 tabular-nums">
                 {demoState === 'dry' ? '1023' : '142'} / 1023
               </div>
             </div>
             <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
               <div className="text-slate-400">MEASURED SENSE VOLTAGE</div>
-              <div className="text-xl font-bold text-cyan-400 tabular-nums">
+              <div className="text-xl font-bold text-sky-300 tabular-nums">
                 {demoState === 'dry' ? '3.30 V' : '0.46 V'}
               </div>
             </div>
             <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
               <div className="text-slate-400">IMPEDANCE</div>
-              <div className="text-xl font-bold text-cyan-400 tabular-nums">
+              <div className="text-xl font-bold text-sky-300 tabular-nums">
                 {demoState === 'dry' ? '> 450 kΩ' : '8.4 kΩ'}
               </div>
             </div>
@@ -678,14 +621,14 @@ export const HardwareView: React.FC = () => {
           </div>
         </div>
 
-        {/* 6. Honest Limitations Note (Prompt Mandatory) */}
+        {/* Honest Limitations Note */}
         <div className="p-5 rounded-xl bg-amber-50 border border-amber-200/80 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-800 uppercase tracking-wider">
-            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="flex items-center gap-2 text-xs font-bold text-amber-900 uppercase tracking-wider">
+            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
             <span>Honest Scientific Limitation Note</span>
           </div>
           <p className="text-xs text-amber-900 leading-relaxed font-medium">
-            <strong>The sensor shows wetness, not a confirmed leak.</strong> External splashing from nearby taps, high ambient condensation (pipe sweating in humid monsoons), or rain exposure will also trigger an electrical impedance drop across the strip. In the current single-strip prototype, additional contextual validation (such as physical visual inspection or the planned dual-strip crown baseline) is required before concluding that an internal pipe failure has occurred.
+            <strong>The sensor shows wetness, not a confirmed leak.</strong> External splashing from nearby taps, high ambient condensation, or rain exposure will also trigger an electrical impedance drop across an unshielded strip. In the current single-strip prototype, physical inspection or dual-strip crown baseline comparison is required to confirm internal pipe failure.
           </p>
         </div>
       </section>

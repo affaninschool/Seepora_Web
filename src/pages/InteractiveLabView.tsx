@@ -17,12 +17,20 @@ import {
   Activity,
   Eye,
   Crosshair,
-  ShieldCheck
+  ShieldCheck,
+  Box,
+  Layers
 } from 'lucide-react';
+import { VirtualLab3DScene } from '../components/VirtualLab3DScene';
 
 type PipeMaterial = 'PVC' | 'HDPE' | 'IRON' | 'COPPER';
-type RigPerspective = 'LONGITUDINAL' | 'CROSS_SECTION';
+type RigPerspective = 'THREED' | 'LONGITUDINAL' | 'CROSS_SECTION';
 type DemoStage = 1 | 2 | 3 | 4 | null;
+
+interface InteractiveLabViewProps {
+  initialPreset?: 'NORMAL' | 'PINHOLE' | 'RAIN' | 'BURST' | null;
+  onClearInitialPreset?: () => void;
+}
 
 interface DemoStageInfo {
   stage: number;
@@ -77,16 +85,19 @@ const DEMO_STAGES: DemoStageInfo[] = [
     description:
       'A major 420 µm joint displacement under 5.2 bar pressure discharges >85 L/h. Resistance collapses to <8 kΩ. The controller issues an immediate digital isolation trigger to save the campus drinking reserve.',
     judgeTakeaway:
-      'Proves full-scale emergency response capability, bridging affordable high school hardware with automated municipal safety protocols.',
+      'Proves full-scale emergency response capability, bridging affordable student hardware with automated municipal safety protocols.',
     params: { crackSize: 420, pressure: 5.2, flowRate: 65, externalRain: 10, material: 'PVC' }
   }
 ];
 
-export const InteractiveLabView: React.FC = () => {
+export const InteractiveLabView: React.FC<InteractiveLabViewProps> = ({
+  initialPreset,
+  onClearInitialPreset
+}) => {
   // Physical simulation parameters
   const [flowRate, setFlowRate] = useState<number>(45); // L/min (0 - 100)
   const [pressure, setPressure] = useState<number>(3.5); // bar (0.5 - 8.0)
-  const [crackSize, setCrackSize] = useState<number>(0); // µm (0 - 500)
+  const [crackSize, setCrackSize] = useState<number>(140); // µm (0 - 500) - start with compelling demo leak!
   const lastActiveCrackRef = useRef<number>(160);
   const [externalRain, setExternalRain] = useState<number>(0); // % (0 - 100)
   const [stripGain, setStripGain] = useState<number>(1.0); // 0.2 - 2.0
@@ -96,7 +107,8 @@ export const InteractiveLabView: React.FC = () => {
   // Leak placement & visualization layers
   const [leakAxialPercent, setLeakAxialPercent] = useState<number>(46); // 20% - 80% along span
   const [leakAngularPos, setLeakAngularPos] = useState<number>(135); // 0=top crown, 90=right, 180=bottom invert, 270=left
-  const [perspective, setPerspective] = useState<RigPerspective>('LONGITUDINAL');
+  const [perspective, setPerspective] = useState<RigPerspective>('THREED');
+  const [cutawayMode, setCutawayMode] = useState<boolean>(true);
   const [showStreamlines, setShowStreamlines] = useState<boolean>(true);
   const [showLeakVisuals, setShowLeakVisuals] = useState<boolean>(true);
   const [showSensorPulses, setShowSensorPulses] = useState<boolean>(true);
@@ -391,6 +403,43 @@ export const InteractiveLabView: React.FC = () => {
     }
   };
 
+  // Apply initial preset when launched from Homepage onboarding cards
+  useEffect(() => {
+    if (!initialPreset) return;
+    setDemoStage(null);
+    setIsDemoPlaying(false);
+    setPerspective('THREED');
+    setIsSimPlaying(true);
+    if (initialPreset === 'NORMAL') {
+      setFlowRate(45);
+      setPressure(3.5);
+      setCrackSize(0);
+      setExternalRain(0);
+      setStripGain(1.0);
+    } else if (initialPreset === 'PINHOLE') {
+      setFlowRate(42);
+      setPressure(3.8);
+      setCrackSize(140);
+      setExternalRain(0);
+      setStripGain(1.0);
+      setShowLeakVisuals(true);
+    } else if (initialPreset === 'RAIN') {
+      setFlowRate(45);
+      setPressure(3.2);
+      setCrackSize(0);
+      setExternalRain(85);
+      setStripGain(1.0);
+    } else if (initialPreset === 'BURST') {
+      setFlowRate(65);
+      setPressure(5.2);
+      setCrackSize(420);
+      setExternalRain(10);
+      setStripGain(1.2);
+      setShowLeakVisuals(true);
+    }
+    onClearInitialPreset?.();
+  }, [initialPreset, onClearInitialPreset]);
+
   const toggleLeakActive = () => {
     exitJudgeDemo();
     if (crackSize > 0) {
@@ -632,29 +681,42 @@ export const InteractiveLabView: React.FC = () => {
                 </button>
               </div>
 
-              {/* Rig Perspective Switcher */}
-              <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200 text-xs font-mono">
+              {/* Rig Perspective Switcher (3D Hyper-Real Rig + 2D CAD Views) */}
+              <div className="flex flex-wrap items-center gap-1 bg-white p-1 rounded-lg border border-slate-200 text-xs font-mono">
+                <button
+                  type="button"
+                  onClick={() => setPerspective('THREED')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    perspective === 'THREED'
+                      ? 'bg-blue-700 text-white font-semibold'
+                      : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <Box className="w-3.5 h-3.5" />
+                  <span>3D Interactive Rig</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setPerspective('LONGITUDINAL')}
-                  className={`px-3 py-1 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                     perspective === 'LONGITUDINAL'
-                      ? 'bg-blue-600 text-white font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-blue-700 text-white font-semibold'
+                      : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
-                  Longitudinal Profile
+                  2D Longitudinal CAD
                 </button>
                 <button
                   type="button"
                   onClick={() => setPerspective('CROSS_SECTION')}
-                  className={`px-3 py-1 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                     perspective === 'CROSS_SECTION'
-                      ? 'bg-blue-600 text-white font-semibold'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-blue-700 text-white font-semibold'
+                      : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'
                   }`}
                 >
-                  Radial Cross-Section
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Radial Cross-Section</span>
                 </button>
               </div>
             </div>
@@ -719,9 +781,10 @@ export const InteractiveLabView: React.FC = () => {
                     key={mat}
                     type="button"
                     onClick={() => setPipeMaterial(mat)}
-                    className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    aria-pressed={pipeMaterial === mat}
+                    className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       pipeMaterial === mat
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-blue-700 text-white'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
@@ -755,7 +818,7 @@ export const InteractiveLabView: React.FC = () => {
                   exitJudgeDemo();
                   setCrackSize(Number(e.target.value));
                 }}
-                className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                className="w-full accent-blue-700 cursor-pointer h-2 bg-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               />
               <div className="flex justify-between text-[11px] text-slate-500 font-mono">
                 <span>0 µm (Sealed)</span>
@@ -766,7 +829,7 @@ export const InteractiveLabView: React.FC = () => {
 
             {/* Control 2: Leak Location (Axial or Circumferential depending on view) */}
             <div className="space-y-2">
-              {perspective === 'LONGITUDINAL' ? (
+              {perspective !== 'CROSS_SECTION' ? (
                 <>
                   <div className="flex items-center justify-between text-xs">
                     <label htmlFor="axial-slider" className="font-semibold text-slate-700 font-mono">
@@ -784,7 +847,7 @@ export const InteractiveLabView: React.FC = () => {
                     step="2"
                     value={leakAxialPercent}
                     onChange={(e) => setLeakAxialPercent(Number(e.target.value))}
-                    className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                    className="w-full accent-blue-700 cursor-pointer h-2 bg-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   />
                   <div className="flex justify-between text-[11px] text-slate-500 font-mono">
                     <span>Inlet Side</span>
@@ -810,7 +873,7 @@ export const InteractiveLabView: React.FC = () => {
                     step="15"
                     value={leakAngularPos}
                     onChange={(e) => setLeakAngularPos(Number(e.target.value))}
-                    className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                    className="w-full accent-blue-700 cursor-pointer h-2 bg-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   />
                   <div className="flex justify-between text-[11px] text-slate-500 font-mono">
                     <span>30° Upper-R</span>
@@ -842,7 +905,7 @@ export const InteractiveLabView: React.FC = () => {
                   exitJudgeDemo();
                   setPressure(Number(e.target.value));
                 }}
-                className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                className="w-full accent-blue-700 cursor-pointer h-2 bg-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               />
               <div className="flex justify-between text-[11px] text-slate-500 font-mono">
                 <span>0.5 bar</span>
@@ -872,7 +935,7 @@ export const InteractiveLabView: React.FC = () => {
                   exitJudgeDemo();
                   setFlowRate(Number(e.target.value));
                 }}
-                className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                className="w-full accent-blue-700 cursor-pointer h-2 bg-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               />
             </div>
 
@@ -901,7 +964,7 @@ export const InteractiveLabView: React.FC = () => {
                   exitJudgeDemo();
                   setExternalRain(Number(e.target.value));
                 }}
-                className="w-full accent-blue-600 cursor-pointer h-2 bg-slate-200 rounded-lg"
+                className="w-full accent-blue-700 cursor-pointer h-2 bg-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               />
               <div className="flex justify-between text-[11px] text-slate-500 font-mono">
                 <span>0% (Dry)</span>
@@ -920,9 +983,10 @@ export const InteractiveLabView: React.FC = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label="Enable dual-strip differential mode with crown and invert sensors"
                 checked={dualStripMode}
                 onChange={(e) => setDualStripMode(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer accent-blue-600"
+                className="w-4 h-4 rounded text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer accent-blue-700"
               />
             </div>
 
@@ -948,10 +1012,11 @@ export const InteractiveLabView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsSimPlaying(true)}
+                    aria-label="Play lab hydraulic simulation"
                     aria-pressed={isSimPlaying}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       isSimPlaying
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-400'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-500'
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
@@ -962,10 +1027,11 @@ export const InteractiveLabView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsSimPlaying(false)}
+                    aria-label="Pause lab hydraulic simulation"
                     aria-pressed={!isSimPlaying}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       !isSimPlaying
-                        ? 'bg-amber-50 text-amber-800 border-amber-400'
+                        ? 'bg-amber-50 text-amber-900 border-amber-500'
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
@@ -976,10 +1042,11 @@ export const InteractiveLabView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleResetSimulation}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+                    aria-label="Reset lab simulation clock and parameters"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                     title="Reset simulation clock, waveform data, speed, and default parameters"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-blue-600" />
+                    <RotateCcw className="w-3.5 h-3.5 text-blue-700" />
                     <span>Reset</span>
                   </button>
 
@@ -989,11 +1056,12 @@ export const InteractiveLabView: React.FC = () => {
                   <button
                     type="button"
                     onClick={toggleLeakActive}
+                    aria-label={crackSize > 0 ? 'Seal micro-fissure leak' : 'Trigger micro-fissure leak'}
                     aria-pressed={crackSize > 0}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       crackSize > 0
-                        ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
-                        : 'bg-white text-slate-800 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'
+                        ? 'bg-rose-700 text-white border-rose-700 hover:bg-rose-800'
+                        : 'bg-white text-slate-800 border-slate-300 hover:bg-rose-50 hover:text-rose-800 hover:border-rose-300'
                     }`}
                   >
                     {crackSize > 0 ? (
@@ -1003,7 +1071,7 @@ export const InteractiveLabView: React.FC = () => {
                       </>
                     ) : (
                       <>
-                        <Droplet className="w-3.5 h-3.5 text-rose-600" />
+                        <Droplet className="w-3.5 h-3.5 text-rose-700" />
                         <span>Show Leak</span>
                       </>
                     )}
@@ -1017,7 +1085,7 @@ export const InteractiveLabView: React.FC = () => {
                       htmlFor="sim-speed-slider"
                       className="text-slate-600 font-semibold flex items-center gap-1.5"
                     >
-                      <Gauge className="w-3.5 h-3.5 text-blue-600" />
+                      <Gauge className="w-3.5 h-3.5 text-blue-700" />
                       <span>Speed</span>
                     </label>
                     <span className="font-bold text-blue-700 tabular-nums">
@@ -1032,7 +1100,7 @@ export const InteractiveLabView: React.FC = () => {
                     step="0.25"
                     value={simSpeed}
                     onChange={(e) => setSimSpeed(Number(e.target.value))}
-                    className="w-full accent-blue-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+                    className="w-full accent-blue-700 cursor-pointer h-1.5 bg-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   />
                 </div>
               </div>
@@ -1049,7 +1117,7 @@ export const InteractiveLabView: React.FC = () => {
                       type="checkbox"
                       checked={showStreamlines}
                       onChange={(e) => setShowStreamlines(e.target.checked)}
-                      className="rounded accent-blue-600 cursor-pointer"
+                      className="rounded accent-blue-700 cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-600"
                     />
                     <span>Flow Streamlines</span>
                   </label>
@@ -1058,7 +1126,7 @@ export const InteractiveLabView: React.FC = () => {
                       type="checkbox"
                       checked={showLeakVisuals}
                       onChange={(e) => setShowLeakVisuals(e.target.checked)}
-                      className="rounded accent-blue-600 cursor-pointer"
+                      className="rounded accent-blue-700 cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-600"
                     />
                     <span>Leak Plume</span>
                   </label>
@@ -1067,7 +1135,7 @@ export const InteractiveLabView: React.FC = () => {
                       type="checkbox"
                       checked={showSensorPulses}
                       onChange={(e) => setShowSensorPulses(e.target.checked)}
-                      className="rounded accent-blue-600 cursor-pointer"
+                      className="rounded accent-blue-700 cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-600"
                     />
                     <span>Signal Pulses</span>
                   </label>
@@ -1091,13 +1159,15 @@ export const InteractiveLabView: React.FC = () => {
               </div>
             </div>
 
-            {/* Virtual Apparatus CAD Canvas */}
-            <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+            {/* Virtual Apparatus 3D Stage / 2D CAD Canvas */}
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-600 border-b border-slate-200 pb-2.5">
                 <span className="flex items-center gap-2 text-slate-900 font-bold">
-                  <Activity className="w-4 h-4 text-blue-600" />
+                  <Activity className="w-4 h-4 text-blue-700" />
                   <span>
-                    {perspective === 'LONGITUDINAL'
+                    {perspective === 'THREED'
+                      ? 'Hyper-Realistic 3D Hydraulic Lab Rig (50 mm Bore)'
+                      : perspective === 'LONGITUDINAL'
                       ? 'Longitudinal Hydraulic Profile (50 mm Bore)'
                       : 'Radial Cross-Section View (End-On)'}
                   </span>
@@ -1113,14 +1183,41 @@ export const InteractiveLabView: React.FC = () => {
                   <span aria-hidden="true" className="text-slate-300">
                     ·
                   </span>
-                  <span className="text-slate-500">
+                  <span className="text-slate-600">
                     {pipeMaterial} · t = {simTime.toFixed(1)}s
                   </span>
                 </div>
               </div>
 
-              {/* VIEW 1: Formal Longitudinal CAD Rig */}
-              {perspective === 'LONGITUDINAL' ? (
+              {/* VIEW 0: Hyper-Realistic 3D Studio Rig (Default Flagship Attraction) */}
+              {perspective === 'THREED' ? (
+                <VirtualLab3DScene
+                  pipeMaterial={pipeMaterial}
+                  flowRate={flowRate}
+                  pressure={pressure}
+                  crackSize={crackSize}
+                  externalRain={externalRain}
+                  dualStripMode={dualStripMode}
+                  leakAxialPercent={leakAxialPercent}
+                  leakAngularPos={leakAngularPos}
+                  showStreamlines={showStreamlines}
+                  showLeakVisuals={showLeakVisuals}
+                  showSensorPulses={showSensorPulses}
+                  cutawayMode={cutawayMode}
+                  isSimPlaying={isSimPlaying}
+                  simSpeed={simSpeed}
+                  invertResistanceKOhms={invertResistanceKOhms}
+                  crownResistanceKOhms={crownResistanceKOhms}
+                  invertVoltage={invertVoltage}
+                  invertWettingPercent={invertWettingPercent}
+                  crownWettingPercent={crownWettingPercent}
+                  classificationLabel={classification.label}
+                  classificationType={classification.type}
+                  isAlert={classification.isAlert}
+                  onRelocateLeakAxial={(pct) => setLeakAxialPercent(pct)}
+                  onToggleCutaway={() => setCutawayMode((c) => !c)}
+                />
+              ) : perspective === 'LONGITUDINAL' ? (
                 <div className="relative w-full h-[340px] sm:h-[380px] flex items-center justify-center bg-[#FAFBFD] rounded-lg border border-slate-200 overflow-hidden">
                   <svg
                     viewBox="0 0 760 390"

@@ -1,6 +1,6 @@
 import React from 'react';
 import { PageTab } from '../types';
-import { ShieldAlert, Cpu, Award, ExternalLink, Download, Play, FileText } from 'lucide-react';
+import { ShieldAlert, Cpu, Award, ExternalLink, Download, Play, Mail, Globe } from 'lucide-react';
 import { SeeporaLogo } from './SeeporaLogo';
 import { PROJECT_METADATA } from '../data/projectData';
 
@@ -63,8 +63,37 @@ export const Footer: React.FC<FooterProps> = ({
               Detect Leaks. Protect Every Drop.
             </p>
             <p className="text-xs text-slate-400 leading-relaxed max-w-md">
-              A student engineering research project exploring low-cost, surface-mounted rainwater sensor-strip nodes for localized water pipeline leak detection. Developed by Affan Adil under the guidance of Principal Sandip Dutta at PM Shri Jawahar Navodaya Vidyalaya.
+              A student engineering research project exploring low-cost, surface-mounted rainwater sensor-strip nodes for localized water pipeline leak detection. Developed by Affan Adil (Class 8 student) under the guidance of Principal Sandip Dutta at PM Shri Jawahar Navodaya Vidyalaya.
             </p>
+
+            {/* Affan Adil Social & Contact Links */}
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              <a
+                href="https://affanadil.lovable.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/50 text-blue-200 hover:text-white transition-colors font-medium"
+                title="Visit Affan Adil's Portfolio"
+              >
+                <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                <span>affanadil.lovable.dev</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href="mailto:affanadil119@gmail.com"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-cyan-400" />
+                <span>affanadil119@gmail.com</span>
+              </a>
+              <a
+                href="mailto:pedomatrix@gmail.com"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-cyan-400" />
+                <span>pedomatrix@gmail.com</span>
+              </a>
+            </div>
 
             {/* Version Switch & V1 Link */}
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">

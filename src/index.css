@@ -29,3 +29,76 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* Smooth scientific visualization animations (compositor-friendly) */
+@keyframes seepora-flow-dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+
+@keyframes seepora-ripple {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes seepora-droplet-fall {
+  0% {
+    transform: translateY(-6px) scale(0.85);
+    opacity: 0;
+  }
+  20% {
+    transform: translateY(0px) scale(1);
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(24px) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(30px) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes seepora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-seepora-dash {
+  animation: seepora-flow-dash 1.4s linear infinite;
+}
+
+.animate-seepora-ripple {
+  animation: seepora-ripple 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-seepora-droplet {
+  animation: seepora-droplet-fall 2s cubic-bezier(0.4, 0, 0.8, 0.6) infinite;
+}
+
+.animate-seepora-fade {
+  animation: seepora-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-seepora-dash,
+  .animate-seepora-ripple,
+  .animate-seepora-droplet,
+  .animate-seepora-fade {
+    animation: none !important;
+  }
+}

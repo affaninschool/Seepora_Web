@@ -112,7 +112,7 @@ const SLIDES: SlideData[] = [
   {
     id: 3,
     title: 'The ₹600 Low-Cost Node',
-    subtitle: 'High precision engineering built within a high school student budget',
+    subtitle: 'High precision engineering built within a Class 8 student budget',
     accent: 'from-emerald-400 via-teal-500 to-cyan-500',
     badge: 'SLIDE 03 · HARDWARE ARCHITECTURE',
     themeGradient: 'from-slate-950 via-emerald-950/60 to-slate-950',
@@ -290,8 +290,10 @@ export const TwoMinuteTourModal: React.FC<TwoMinuteTourModalProps> = ({
           <div className="flex items-center gap-2">
             {/* Auto Play toggle */}
             <button
+              type="button"
               onClick={() => setIsPlaying(!isPlaying)}
-              className="px-2.5 py-1 text-xs font-mono rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+              aria-label={isPlaying ? 'Pause presentation auto-advance' : 'Resume presentation auto-advance'}
+              className="px-2.5 py-1 text-xs font-mono rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               title={isPlaying ? 'Pause auto-play' : 'Resume auto-play'}
             >
               {isPlaying ? <Pause className="w-3 h-3 text-amber-400" /> : <Play className="w-3 h-3 text-emerald-400" />}
@@ -300,9 +302,12 @@ export const TwoMinuteTourModal: React.FC<TwoMinuteTourModalProps> = ({
 
             {/* Speaker Notes Toggle */}
             <button
+              type="button"
               onClick={() => setShowNotes(!showNotes)}
-              className={`px-2.5 py-1 text-xs font-mono rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer ${
-                showNotes ? 'bg-cyan-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+              aria-label={showNotes ? 'Hide speaker notes' : 'Show speaker notes'}
+              aria-pressed={showNotes}
+              className={`px-2.5 py-1 text-xs font-mono rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                showNotes ? 'bg-sky-700 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
               }`}
               title="Toggle presenter notes"
             >
@@ -312,8 +317,10 @@ export const TwoMinuteTourModal: React.FC<TwoMinuteTourModalProps> = ({
 
             {/* Fullscreen Toggle */}
             <button
+              type="button"
               onClick={toggleFullscreen}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+              aria-label={isFullscreen ? 'Exit fullscreen presentation' : 'Enter fullscreen presentation'}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               title="Toggle Fullscreen"
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -321,9 +328,10 @@ export const TwoMinuteTourModal: React.FC<TwoMinuteTourModalProps> = ({
 
             {/* Close */}
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 transition-colors cursor-pointer"
-              aria-label="Close"
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-200 hover:text-rose-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              aria-label="Close presentation modal"
             >
               <X className="w-5 h-5" />
             </button>
@@ -457,7 +465,7 @@ export const TwoMinuteTourModal: React.FC<TwoMinuteTourModalProps> = ({
                     <span>Seva First Innovation Challenge</span>
                   </div>
                   <p className="text-[11px] text-slate-300">
-                    Created by high school student Affan Adil under the guidance of Principal Sandip Dutta at PM Shri Jawahar Navodaya Vidyalaya.
+                    Created by Class 8 student Affan Adil under the guidance of Principal Sandip Dutta at PM Shri Jawahar Navodaya Vidyalaya.
                   </p>
                   <button
                     onClick={() => {

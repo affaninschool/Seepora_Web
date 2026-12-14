@@ -24,19 +24,24 @@ import {
   Play,
   BookOpen,
   Download,
-  Presentation
+  Presentation,
+  Mail,
+  Globe,
+  ExternalLink
 } from 'lucide-react';
 import { SeeporaLogo } from '../components/SeeporaLogo';
 import { PROJECT_METADATA } from '../data/projectData';
 
 interface HomeViewProps {
   onTabChange: (tab: PageTab) => void;
+  onLaunchLabPreset?: (preset: 'NORMAL' | 'PINHOLE' | 'RAIN' | 'BURST') => void;
   onOpenTour?: () => void;
   onOpenInstallApp?: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   onTabChange,
+  onLaunchLabPreset,
   onOpenTour,
   onOpenInstallApp
 }) => {
@@ -128,8 +133,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
 
             {/* Quick Link for PWA Download App */}
-            <div className="pt-1 flex items-center gap-2 text-xs text-slate-500">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="pt-1 flex items-center gap-2 text-xs text-slate-600">
               <span>Available as mobile app:</span>
               <button
                 onClick={() => onOpenInstallApp?.()}
@@ -316,25 +320,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {/* Card 1: Interactive Lab */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between hover:border-blue-400 hover:shadow-md transition-all group">
             <div className="space-y-4">
-              <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+              <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700">
                 <Beaker className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                Interactive Pipeline Lab
+              <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                Interactive 3D Pipeline Lab
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                The flagship virtual test bench. Dial in pipe flow velocity, hydrostatic pressure, crack widths, and simulated rain to observe droplet mechanics and real-time resistance decay curves.
+                The flagship 3D virtual test bench. Dial in pipe material, hydrostatic pressure, micro-fissure apertures, and external rainfall to inspect live resistance drop and alarm triggers.
               </p>
               <div className="text-xs text-slate-500 pt-1">
-                <span>Dynamic Physics Model</span> · <span>4 Presets</span> · <span>Zero Stubs</span>
+                <span>Hyper-Real 3D Rig</span> · <span>4 Presets</span> · <span>Live ADC</span>
               </div>
             </div>
             <div className="pt-6">
               <button
+                type="button"
                 onClick={() => onTabChange('lab')}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
-                <span>Open Virtual Lab</span>
+                <span>Open 3D Virtual Lab</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -346,11 +351,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
                 <Download className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                Mobile App (Android & iOS)
+              <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                Mobile App (Android &amp; iOS)
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Install SEEPORA onto your phone or tablet home screen. Features 100% offline access in pipe tunnels, instant full-screen experience, zero app-store download wait, and negligible storage footprint (&lt;2MB).
+                Install SEEPORA onto your phone or tablet home screen. Features 100% offline access in pipe tunnels, instant full-screen experience, and negligible storage footprint (&lt;2MB).
               </p>
               <div className="text-xs text-slate-500 pt-1">
                 <span>PWA Standalone</span> · <span>Zero Storage Bloat</span> · <span>Offline Ready</span>
@@ -358,8 +363,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
             <div className="pt-6">
               <button
+                type="button"
                 onClick={() => onOpenInstallApp?.()}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer border border-emerald-200"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors cursor-pointer border border-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Install Mobile App</span>
@@ -373,25 +379,108 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                Research & 7 Problems
+              <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                Research &amp; 7 Problems
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Structured inquiry into the 7 critical consequences of undetected pipeline leakage: water depletion, structural foundation subsidence, road sinkholes, mould, and financial loss.
+                Structured inquiry into the 7 critical consequences of undetected pipeline leakage: water depletion, foundation subsidence, road sinkholes, mould, and financial loss.
               </p>
               <div className="text-xs text-slate-500 pt-1">
-                <span>7 Core Problem Cards</span> · <span>Credible Citations</span> · <span>AWWA & EPA</span>
+                <span>7 Core Problem Cards</span> · <span>Credible Citations</span> · <span>AWWA &amp; EPA</span>
               </div>
             </div>
             <div className="pt-6">
               <button
+                type="button"
                 onClick={() => onTabChange('research')}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500"
               >
                 <span>Read Research</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Virtual Lab Quick Onboarding Strip (3 Presets with Expected Outcome Text) */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-100 pb-4">
+            <div>
+              <div className="text-xs font-mono font-semibold text-blue-700">
+                Virtual Lab Quick Onboarding
+              </div>
+              <h3 className="text-xl font-bold text-slate-900 mt-0.5">
+                Pick a Live 3D Scenario Before Entering the Lab
+              </h3>
+            </div>
+            <span className="text-xs text-slate-500">
+              Click any scenario card to launch the 3D Virtual Lab pre-configured
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Preset 1: Pinhole Leak */}
+            <button
+              type="button"
+              onClick={() => onLaunchLabPreset ? onLaunchLabPreset('PINHOLE') : onTabChange('lab')}
+              className="text-left p-5 rounded-xl bg-slate-50 hover:bg-sky-50/70 border border-slate-200 hover:border-sky-400 transition-all cursor-pointer flex flex-col justify-between space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-bold text-sky-800">01 · Pinhole Leak</span>
+                  <span className="text-slate-600">140 µm · 3.8 bar</span>
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  <strong>Expected outcome:</strong> Escaping droplets trickle down to the 6 o’clock invert strip. Resistance drops from 492 kΩ to ~18 kΩ in 1.4s and fires the local alert.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700">
+                <span>Launch Pinhole Test in 3D</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+
+            {/* Preset 2: Joint Crack */}
+            <button
+              type="button"
+              onClick={() => onLaunchLabPreset ? onLaunchLabPreset('BURST') : onTabChange('lab')}
+              className="text-left p-5 rounded-xl bg-slate-50 hover:bg-rose-50/60 border border-slate-200 hover:border-rose-400 transition-all cursor-pointer flex flex-col justify-between space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-bold text-rose-800">02 · Joint Crack</span>
+                  <span className="text-slate-600">420 µm · 5.2 bar</span>
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  <strong>Expected outcome:</strong> Severe coupling seepage discharges &gt;85 L/h. Invert resistance collapses below 8 kΩ, triggering immediate emergency shutoff alert.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+                <span>Launch Joint Crack in 3D</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+
+            {/* Preset 3: Rain Only */}
+            <button
+              type="button"
+              onClick={() => onLaunchLabPreset ? onLaunchLabPreset('RAIN') : onTabChange('lab')}
+              className="text-left p-5 rounded-xl bg-slate-50 hover:bg-amber-50/70 border border-slate-200 hover:border-amber-400 transition-all cursor-pointer flex flex-col justify-between space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="font-bold text-amber-800">03 · Rain Only</span>
+                  <span className="text-slate-600">0 µm · 85% Rain</span>
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  <strong>Expected outcome:</strong> External rain wets the upper crown strip first while the bore remains intact. Dual-strip differential logic suppresses false alarms.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                <span>Launch Rain Control in 3D</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
           </div>
         </div>
       </section>
@@ -469,8 +558,34 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Affan Adil & Institutional Leadership (PM Shri Jawahar Navodaya Vidyalaya)
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              SEEPORA is a student engineering initiative developed by Affan Adil under the guidance of Sandip Dutta, Principal (Head of the Institute) at PM Shri Jawahar Navodaya Vidyalaya. Built for the Seva First Innovation Challenge to solve real campus water leakage.
+              SEEPORA is a student engineering initiative developed by Class 8 student Affan Adil under the guidance of Sandip Dutta, Principal (Head of the Institute) at PM Shri Jawahar Navodaya Vidyalaya. Built for the Seva First Innovation Challenge to solve real campus water leakage.
             </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              <a
+                href="https://affanadil.lovable.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-semibold transition-colors"
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>affanadil.lovable.dev</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href="mailto:affanadil119@gmail.com"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-blue-600" />
+                <span>affanadil119@gmail.com</span>
+              </a>
+              <a
+                href="mailto:pedomatrix@gmail.com"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-blue-600" />
+                <span>pedomatrix@gmail.com</span>
+              </a>
+            </div>
           </div>
           <button
             onClick={() => onTabChange('about')}

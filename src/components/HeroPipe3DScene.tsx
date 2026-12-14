@@ -57,7 +57,6 @@ export const HeroPipe3DScene: React.FC = () => {
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   // Interactive Digital Twin State
-  const [sceneReady, setSceneReady] = useState<boolean>(false);
   const [contextLost, setContextLost] = useState<boolean>(false);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [cinematicOrbit, setCinematicOrbit] = useState<boolean>(false);
@@ -483,8 +482,6 @@ export const HeroPipe3DScene: React.FC = () => {
       frameId = window.setTimeout(poll, 5);
     };
 
-    setSceneReady(true);
-
     const tick = () => {
       if (isDisposed) return;
 
@@ -749,15 +746,6 @@ export const HeroPipe3DScene: React.FC = () => {
         aria-label="Interactive Nabanna Bhavan 3D architectural and pipeline digital twin for SEEPORA leak detection"
       />
 
-      {/* Progressive Loading Backdrop */}
-      {!sceneReady && !contextLost && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950 text-slate-200 p-6 text-center space-y-2">
-          <Building2 className="w-8 h-8 text-cyan-400" />
-          <p className="text-sm font-semibold">Initializing 3D Architectural Digital Twin...</p>
-          <p className="text-xs text-slate-400 font-mono">Nabanna Bhavan & 6-Floor Pipe Network</p>
-        </div>
-      )}
-
       {/* WebGL Unavailable Fallback */}
       {contextLost && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900 text-slate-100 p-6 text-center space-y-2.5">
@@ -797,7 +785,9 @@ export const HeroPipe3DScene: React.FC = () => {
             <button
               type="button"
               onClick={() => setHudExpanded((v) => !v)}
-              className="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              aria-label={hudExpanded ? 'Hide engineering details' : 'Show engineering details'}
+              aria-expanded={hudExpanded}
+              className="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               title="Show or hide engineering details"
             >
               <span>{hudExpanded ? 'Hide Info' : 'Info'}</span>
@@ -807,7 +797,7 @@ export const HeroPipe3DScene: React.FC = () => {
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               title={isExpanded ? 'Exit Fullscreen (Esc)' : 'Fullscreen 3D Simulation'}
               aria-label={isExpanded ? 'Exit fullscreen' : 'Enter fullscreen'}
             >
@@ -847,7 +837,8 @@ export const HeroPipe3DScene: React.FC = () => {
           <button
             type="button"
             onClick={() => setDockCollapsed(false)}
-            className="pointer-events-auto px-3 py-1 rounded-lg bg-slate-950/90 border border-slate-700 text-[10px] font-mono text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer shadow-md"
+            aria-label="Show 3D simulation controls"
+            className="pointer-events-auto px-3 py-1 rounded-lg bg-slate-950/90 border border-slate-700 text-[10px] font-mono text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           >
             <ChevronUp className="w-3 h-3 text-cyan-400" />
             <span>Controls</span>
@@ -868,7 +859,8 @@ export const HeroPipe3DScene: React.FC = () => {
                   _desiredTarget.set(...st.targetPos);
                 }
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap"
+              aria-label={autoTourPlaying ? 'Pause cinematic tour' : 'Play cinematic tour'}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
             >
               {autoTourPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
               <span>{autoTourPlaying ? 'Pause' : 'Play'}</span>
@@ -877,7 +869,8 @@ export const HeroPipe3DScene: React.FC = () => {
             <button
               type="button"
               onClick={handleResetView}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+              aria-label="Reset tour and camera view"
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               title="Reset Tour & Camera"
             >
               <RotateCcw className="w-3 h-3" />
@@ -888,8 +881,10 @@ export const HeroPipe3DScene: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSelectCinematicBuilding}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  viewMode === 'building' ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'
+                aria-label="Switch to cinematic building exterior view"
+                aria-pressed={viewMode === 'building'}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                  viewMode === 'building' ? 'bg-sky-700 text-white' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Building2 className="w-3 h-3" />
@@ -898,8 +893,10 @@ export const HeroPipe3DScene: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSelectPipeXray}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  viewMode === 'plumbing' ? 'bg-cyan-600 text-white' : 'text-slate-300 hover:text-white'
+                aria-label="Toggle Pipe X-Ray plumbing network view"
+                aria-pressed={viewMode === 'plumbing'}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                  viewMode === 'plumbing' ? 'bg-sky-700 text-white' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <ScanLine className="w-3 h-3" />
@@ -911,10 +908,11 @@ export const HeroPipe3DScene: React.FC = () => {
             <button
               type="button"
               onClick={handleToggleManualLeak}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
+              aria-label={leakActive ? 'Clear simulated pipe leak' : 'Trigger simulated pipe leak'}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                 leakActive
-                  ? 'bg-red-600 hover:bg-red-500 border-red-400 text-white'
-                  : 'bg-orange-600 hover:bg-orange-500 border-orange-400 text-white'
+                  ? 'bg-red-700 hover:bg-red-600 border-red-400 text-white'
+                  : 'bg-orange-700 hover:bg-orange-600 border-orange-400 text-white'
               }`}
             >
               {leakActive ? (
@@ -935,7 +933,9 @@ export const HeroPipe3DScene: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFloorMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 cursor-pointer whitespace-nowrap"
+                aria-label="Select building floor or pipe layer"
+                aria-expanded={floorMenuOpen}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 title="Select floor or pipe layer"
               >
                 <Layers className="w-3 h-3 text-cyan-400" />
@@ -950,9 +950,9 @@ export const HeroPipe3DScene: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleSelectFloor(null)}
-                      className={`px-1.5 py-1 rounded border cursor-pointer ${
+                      className={`px-1.5 py-1 rounded border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                         selectedFloor === null
-                          ? 'bg-sky-600 border-sky-400 text-white font-bold'
+                          ? 'bg-sky-700 border-sky-400 text-white font-bold'
                           : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
                       }`}
                     >
@@ -963,9 +963,9 @@ export const HeroPipe3DScene: React.FC = () => {
                         key={fl.floor}
                         type="button"
                         onClick={() => handleSelectFloor(fl.floor)}
-                        className={`px-1.5 py-1 rounded border cursor-pointer ${
+                        className={`px-1.5 py-1 rounded border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                           selectedFloor === fl.floor
-                            ? 'bg-sky-600 border-sky-400 text-white font-bold'
+                            ? 'bg-sky-700 border-sky-400 text-white font-bold'
                             : fl.floor === 3 && leakActive
                             ? 'bg-red-950 border-red-500 text-red-300 font-bold'
                             : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
@@ -993,9 +993,9 @@ export const HeroPipe3DScene: React.FC = () => {
                           liveRef.current.activeSection = sec.id;
                           setFloorMenuOpen(false);
                         }}
-                        className={`px-1.5 py-1 rounded border cursor-pointer ${
+                        className={`px-1.5 py-1 rounded border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                           activeSection === sec.id
-                            ? 'bg-cyan-700 border-cyan-400 text-white font-bold'
+                            ? 'bg-sky-700 border-sky-400 text-white font-bold'
                             : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
                         }`}
                       >
@@ -1015,10 +1015,12 @@ export const HeroPipe3DScene: React.FC = () => {
                 setShowSensors(next);
                 liveRef.current.showSensors = next;
               }}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-semibold border cursor-pointer whitespace-nowrap ${
+              aria-label={showSensors ? 'Hide SEEPORA sensor strips' : 'Show SEEPORA sensor strips'}
+              aria-pressed={showSensors}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-semibold border cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                 showSensors
                   ? 'bg-amber-950/80 border-amber-500/70 text-amber-200'
-                  : 'bg-slate-800 border-slate-700 text-slate-400'
+                  : 'bg-slate-800 border-slate-700 text-slate-300'
               }`}
               title="Show or hide SEEPORA surface sensor strips"
             >
@@ -1033,7 +1035,7 @@ export const HeroPipe3DScene: React.FC = () => {
                 setFloorMenuOpen(false);
                 setDockCollapsed(true);
               }}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               title="Hide bottom controls"
               aria-label="Hide bottom controls"
             >

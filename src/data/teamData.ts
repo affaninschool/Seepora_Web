@@ -4,6 +4,9 @@ export interface TeamMember {
   school?: string;
   focusArea: string;
   bio: string;
+  emails?: string[];
+  portfolioUrl?: string;
+  portfolioLabel?: string;
   responsibilities: string[];
   isLead?: boolean;
 }
@@ -21,7 +24,10 @@ export const TEAM_MEMBERS: TeamMember[] = [
     role: 'Student Innovator & Lead Researcher',
     school: 'PM Shri Jawahar Navodaya Vidyalaya',
     focusArea: 'Sensor Architecture & Embedded Data Acquisition',
-    bio: 'Class 11 Science & Engineering student and lead innovator for Project SEEPORA. Inspired by an undetected water pipe leak in his school corridor that wasted thousands of liters of drinking water, Affan pioneered the transition from expensive acoustic methods to a low-cost ₹600 horizontal conductive sensor-strip node.',
+    bio: 'Class 8 student and lead innovator for Project SEEPORA. Inspired by an undetected water pipe leak in his school corridor that wasted thousands of liters of drinking water, Affan pioneered the transition from expensive acoustic methods to a low-cost ₹600 horizontal conductive sensor-strip node.',
+    emails: ['affanadil119@gmail.com', 'pedomatrix@gmail.com'],
+    portfolioUrl: 'https://affanadil.lovable.dev',
+    portfolioLabel: 'affanadil.lovable.dev',
     responsibilities: [
       'Conceptualization of the horizontal sensor-strip geometry and 1.2mm electrode pitch',
       'Analog-to-digital sensor signal conditioning and 10-bit ADC threshold logic formulation',

@@ -87,7 +87,7 @@ export const SevaFirstBriefModal: React.FC<SevaFirstBriefModalProps> = ({ isOpen
                 Student Innovator
               </span>
               <strong className="text-slate-900 font-bold">Affan Adil</strong>
-              <p className="text-slate-500 text-[11px]">Class 11, PM Shri JNV</p>
+              <p className="text-slate-500 text-[11px]">Class 8 Student, PM Shri JNV</p>
             </div>
             <div>
               <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block">
