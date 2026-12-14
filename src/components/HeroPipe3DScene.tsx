@@ -2,10 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   Play,
   Pause,
@@ -36,10 +32,10 @@ import { buildPipeNetwork } from './hero3d/PipeNetworkBuilder';
 // Module-scoped scratch vectors & colors (zero per-frame allocations)
 const _desiredCamPos = new THREE.Vector3();
 const _desiredTarget = new THREE.Vector3();
-const _dayBgColor = new THREE.Color(0x2878c4);
-const _xrayBgColor = new THREE.Color(0x050e1c);
+const _dayBgColor = new THREE.Color(0x5bc2eb);
+const _xrayBgColor = new THREE.Color(0x071324);
 const _daySkyTint = new THREE.Color(0xffffff);
-const _xraySkyTint = new THREE.Color(0x0b1f3b);
+const _xraySkyTint = new THREE.Color(0x0c213d);
 
 interface SimLiveRefs {
   autoTourPlaying: boolean;
@@ -314,7 +310,7 @@ export const HeroPipe3DScene: React.FC = () => {
     const height = Math.max(320, container.clientHeight);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x2878c4);
+    scene.background = new THREE.Color(0x5bc2eb);
     scene.fog = null;
 
     const initStage = CINEMATIC_STAGES[0];
@@ -335,12 +331,12 @@ export const HeroPipe3DScene: React.FC = () => {
       return;
     }
 
-    const pixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.75);
+    const pixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 0.92;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = 'block';
@@ -351,10 +347,11 @@ export const HeroPipe3DScene: React.FC = () => {
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-    // Procedural Studio / Architectural IBL Environment
+    // Subtle Studio IBL Environment (kept low so matte architectural concrete stays rich & unwashed)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
+    scene.environmentIntensity = 0.36;
     pmremGenerator.dispose();
 
     // Controls
@@ -380,12 +377,12 @@ export const HeroPipe3DScene: React.FC = () => {
     };
     controls.addEventListener('start', onControlStart);
 
-    // Three-Point Crisp Architectural Daylight Rig (Deep Shadows, Rich Saturated Colors)
-    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.72);
+    // Crisp Architectural Daylight Rig (Warm Sunlight + Cool Sky Shadow Fill, Zero Glare)
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x475569, 0.56);
     scene.add(hemiLight);
 
-    const sunKey = new THREE.DirectionalLight(0xfff6e8, 2.5);
-    sunKey.position.set(16, 24, 15);
+    const sunKey = new THREE.DirectionalLight(0xfff1dc, 1.55);
+    sunKey.position.set(15, 23, 14);
     sunKey.target.position.set(0, 4, 0);
     scene.add(sunKey.target);
     sunKey.castShadow = !isSoftwareGl;
@@ -400,14 +397,14 @@ export const HeroPipe3DScene: React.FC = () => {
     sunKey.shadow.normalBias = 0.02;
     scene.add(sunKey);
 
-    const coolRim = new THREE.DirectionalLight(0x38bdf8, 0.78);
+    const coolRim = new THREE.DirectionalLight(0x60a5fa, 0.45);
     coolRim.position.set(-14, 12, -14);
     scene.add(coolRim);
 
     // Procedural Textures & Builders
     const textures = createProceduralTextureSet(maxAniso);
 
-    // Sky Dome
+    // Clear Sky Dome
     const skyGeo = new THREE.SphereGeometry(75, 24, 16);
     const skyMat = new THREE.MeshBasicMaterial({
       map: textures.skyDomeMap,
@@ -423,21 +420,7 @@ export const HeroPipe3DScene: React.FC = () => {
     const pipeNetwork = buildPipeNetwork(textures, isSoftwareGl);
     scene.add(pipeNetwork.group);
 
-    // Subtle GPU Post-Processing (RenderPass + High-Threshold UnrealBloom + OutputPass)
-    let composer: EffectComposer | null = null;
     if (!isSoftwareGl) {
-      composer = new EffectComposer(renderer);
-      composer.setPixelRatio(pixelRatio);
-      composer.setSize(width, height);
-      composer.addPass(new RenderPass(scene, camera));
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        0.18,
-        0.32,
-        1.15
-      );
-      composer.addPass(bloomPass);
-      composer.addPass(new OutputPass());
       renderer.compile(scene, camera);
     }
 
@@ -460,7 +443,6 @@ export const HeroPipe3DScene: React.FC = () => {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h, false);
-        composer?.setSize(w, h);
       });
     };
     const resizeObserver = new ResizeObserver(handleResize);
@@ -606,11 +588,11 @@ export const HeroPipe3DScene: React.FC = () => {
 
       building.exteriorGlassMat.opacity = THREE.MathUtils.damp(
         building.exteriorGlassMat.opacity,
-        isXray ? 0.05 : 0.84,
+        isXray ? 0.05 : 0.78,
         xrayBlendSpeed,
         delta
       );
-      building.exteriorGlassMat.depthWrite = building.exteriorGlassMat.opacity > 0.45;
+      building.exteriorGlassMat.depthWrite = building.exteriorGlassMat.opacity > 0.55;
 
       building.exteriorSpandrelMat.opacity = THREE.MathUtils.damp(
         building.exteriorSpandrelMat.opacity,
@@ -622,11 +604,11 @@ export const HeroPipe3DScene: React.FC = () => {
 
       building.sideGlassMat.opacity = THREE.MathUtils.damp(
         building.sideGlassMat.opacity,
-        isXray ? 0.08 : 0.88,
+        isXray ? 0.08 : 0.62,
         xrayBlendSpeed,
         delta
       );
-      building.sideGlassMat.depthWrite = building.sideGlassMat.opacity > 0.45;
+      building.sideGlassMat.depthWrite = false;
 
       building.pierXrayMat.opacity = THREE.MathUtils.damp(
         building.pierXrayMat.opacity,
@@ -696,11 +678,7 @@ export const HeroPipe3DScene: React.FC = () => {
         activeSection: live.activeSection
       });
 
-      if (composer && !isSoftwareGl) {
-        composer.render();
-      } else {
-        renderer.render(scene, camera);
-      }
+      renderer.render(scene, camera);
 
       if (isSoftwareGl) {
         afterDraw(tick);
@@ -736,7 +714,6 @@ export const HeroPipe3DScene: React.FC = () => {
       pipeNetwork.materials.forEach((m) => m.dispose());
       textures.allTextures.forEach((t) => t.dispose());
       envTex.dispose();
-      composer?.dispose();
       renderer.dispose();
 
       if (renderer.domElement.parentNode === container) {

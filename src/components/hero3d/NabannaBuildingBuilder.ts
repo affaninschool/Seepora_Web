@@ -51,10 +51,10 @@ export function buildNabannaBuilding(
   // --- Shared PBR Materials ---
   const groundMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xb6c3d4,
+      color: 0xffffff,
       map: textures.plazaTileMap,
-      roughness: 0.88,
-      metalness: 0.04
+      roughness: 0.9,
+      metalness: 0.02
     })
   );
 
@@ -62,19 +62,19 @@ export function buildNabannaBuilding(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.asphaltRoadMap,
-      roughness: 0.82,
-      metalness: 0.08
+      roughness: 0.9,
+      metalness: 0.04
     })
   );
 
   const concreteMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9,
+      color: 0xe7e4dc,
       map: textures.concreteAlbedo,
       bumpMap: textures.concreteBump,
       bumpScale: 0.014,
-      roughness: 0.74,
-      metalness: 0.05
+      roughness: 0.82,
+      metalness: 0.03
     })
   );
 
@@ -82,28 +82,28 @@ export function buildNabannaBuilding(
     new THREE.MeshStandardMaterial({
       color: 0x3b485c,
       map: textures.concreteAlbedo,
-      roughness: 0.8,
-      metalness: 0.08
+      roughness: 0.84,
+      metalness: 0.06
     })
   );
 
   const metalPoleMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x64748b,
-      roughness: 0.28,
-      metalness: 0.82
+      roughness: 0.3,
+      metalness: 0.78
     })
   );
 
   // Exterior structural materials that smoothly turn translucent in Pipe X-Ray mode
   const pierXrayMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
+      color: 0xebe9e4,
       map: textures.concreteAlbedo,
       bumpMap: textures.concreteBump,
       bumpScale: 0.012,
-      roughness: 0.72,
-      metalness: 0.04,
+      roughness: 0.8,
+      metalness: 0.03,
       transparent: true,
       opacity: 1.0
     })
@@ -113,8 +113,8 @@ export function buildNabannaBuilding(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.nabannaFacadeMap,
-      roughness: 0.56,
-      metalness: 0.08,
+      roughness: 0.76,
+      metalness: 0.05,
       transparent: true,
       opacity: 1.0
     })
@@ -122,10 +122,10 @@ export function buildNabannaBuilding(
 
   const nabannaSkyBlueMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x5ab1e8,
+      color: 0x2c8fd1,
       map: textures.concreteAlbedo,
-      roughness: 0.46,
-      metalness: 0.12,
+      roughness: 0.56,
+      metalness: 0.08,
       transparent: true,
       opacity: 1.0
     })
@@ -133,9 +133,9 @@ export function buildNabannaBuilding(
 
   const nabannaRoyalBlueMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x1542b5,
-      roughness: 0.38,
-      metalness: 0.24,
+      color: 0x2446a8,
+      roughness: 0.48,
+      metalness: 0.14,
       transparent: true,
       opacity: 1.0
     })
@@ -143,10 +143,10 @@ export function buildNabannaBuilding(
 
   const slabMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
+      color: 0xc2d5e6,
       map: textures.concreteAlbedo,
-      roughness: 0.7,
-      metalness: 0.06,
+      roughness: 0.74,
+      metalness: 0.05,
       transparent: true,
       opacity: 1.0
     })
@@ -154,9 +154,9 @@ export function buildNabannaBuilding(
 
   const aluminumMullionMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      roughness: 0.26,
-      metalness: 0.8,
+      color: 0x475569,
+      roughness: 0.3,
+      metalness: 0.75,
       transparent: true,
       opacity: 1.0
     })
@@ -164,25 +164,25 @@ export function buildNabannaBuilding(
 
   const exteriorGlassMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0x0f4c81,
+      color: 0x166d8e,
       map: textures.curtainGlassMap,
-      roughness: 0.06,
-      metalness: 0.2,
-      envMapIntensity: 1.6,
-      clearcoat: isSoftwareGl ? 0 : 0.9,
-      clearcoatRoughness: 0.06,
+      roughness: 0.12,
+      metalness: 0.12,
+      envMapIntensity: 0.9,
+      clearcoat: isSoftwareGl ? 0 : 0.6,
+      clearcoatRoughness: 0.1,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.78,
       depthWrite: true
     })
   );
 
   const exteriorSpandrelMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
+      color: 0xeae7e0,
       map: textures.concreteAlbedo,
-      roughness: 0.68,
-      metalness: 0.05,
+      roughness: 0.8,
+      metalness: 0.03,
       transparent: true,
       opacity: 1.0
     })
@@ -190,32 +190,33 @@ export function buildNabannaBuilding(
 
   const sideGlassMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0x0ea5e9,
+      color: 0x1b8ab0,
       map: textures.curtainGlassMap,
-      roughness: 0.1,
-      metalness: 0.18,
-      envMapIntensity: 1.4,
+      roughness: 0.12,
+      metalness: 0.12,
+      envMapIntensity: 0.85,
       transparent: true,
-      opacity: 0.88
+      opacity: 0.62,
+      depthWrite: false
     })
   );
 
   const interiorPartitionMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      roughness: 0.45,
-      metalness: 0.12,
+      color: 0xd6d2c7,
+      roughness: 0.6,
+      metalness: 0.08,
       transparent: true,
-      opacity: 0.5
+      opacity: 0.55
     })
   );
 
   const utilityWallMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
+      color: 0xb8c4d0,
       map: textures.concreteAlbedo,
-      roughness: 0.76,
-      metalness: 0.06,
+      roughness: 0.78,
+      metalness: 0.05,
       transparent: true,
       opacity: 1.0
     })
@@ -437,14 +438,14 @@ export function buildNabannaBuilding(
   vehicles[vehicles.length - 1].laneZ = 7.6;
   vehicles[vehicles.length - 1].group.position.z = 7.6;
 
-  // --- 3. Realistic Multi-Cluster Organic Trees (Matching Lush Courtyard Canopy in Photo) ---
+  // --- 3. Crisp Low-Poly Lush Multi-Cluster Trees (Matching Target Render) ---
   const barkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x422a1d, roughness: 0.9, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({ color: 0x4f301e, roughness: 0.9, metalness: 0.02, flatShading: true })
   );
   const leafPalette = [
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x1b4d23, roughness: 0.82, metalness: 0.02 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x27662b, roughness: 0.8, metalness: 0.02 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x377d32, roughness: 0.82, metalness: 0.02 }))
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x3b8622, roughness: 0.85, metalness: 0.02, flatShading: true })),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x52a32e, roughness: 0.84, metalness: 0.02, flatShading: true })),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x70b838, roughness: 0.84, metalness: 0.02, flatShading: true }))
   ];
 
   const trunkBaseGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.2, 1.5, 9));
@@ -736,10 +737,10 @@ export function buildNabannaBuilding(
 
     const ceilMat = trackMat(
       new THREE.MeshStandardMaterial({
-        color: 0xf8fafc,
-        emissive: 0xe0f2fe,
-        emissiveIntensity: 0.45,
-        roughness: 0.3
+        color: 0xe2e8f0,
+        emissive: 0xbae6fd,
+        emissiveIntensity: 0.14,
+        roughness: 0.45
       })
     );
     floorCeilingLights.push(ceilMat);
@@ -796,10 +797,10 @@ export function buildNabannaBuilding(
   const signMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: textures.nabannaSignMap,
-      roughness: 0.35,
-      metalness: 0.18,
+      roughness: 0.45,
+      metalness: 0.12,
       emissive: 0x1d4ed8,
-      emissiveIntensity: 0.22,
+      emissiveIntensity: 0.06,
       transparent: true,
       opacity: 1.0
     })

@@ -46,7 +46,7 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
 
   if (cCtx && bCtx) {
     const rand = seededRand(4049);
-    cCtx.fillStyle = '#f4f6f9';
+    cCtx.fillStyle = '#ece9e2';
     cCtx.fillRect(0, 0, 512, 512);
     bCtx.fillStyle = '#808080';
     bCtx.fillRect(0, 0, 512, 512);
@@ -55,8 +55,8 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
       const x = rand() * 512;
       const y = rand() * 512;
       const s = 1 + rand() * 2.2;
-      const shade = Math.floor(230 + rand() * 22);
-      cCtx.fillStyle = `rgba(${shade}, ${shade + 1}, ${shade + 3}, 0.24)`;
+      const shade = Math.floor(215 + rand() * 22);
+      cCtx.fillStyle = `rgba(${shade}, ${shade}, ${shade - 2}, 0.2)`;
       cCtx.fillRect(x, y, s, s);
 
       const bVal = Math.floor(110 + rand() * 40);
@@ -64,7 +64,7 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
       bCtx.fillRect(x, y, s, s);
     }
 
-    cCtx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+    cCtx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
     cCtx.lineWidth = 2;
     bCtx.strokeStyle = '#5f5f5f';
     bCtx.lineWidth = 2;
@@ -91,29 +91,31 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   concreteBump.wrapT = THREE.RepeatWrapping;
   concreteBump.repeat.set(3, 3);
 
-  // 2. Authentic Nabanna White Facade + Punched Dark Window Bands (matching reference photo!)
+  // 2. Crisp Nabanna Ivory Facade + Deep Teal Architectural Window Bands
   const facadeCanvas = document.createElement('canvas');
   facadeCanvas.width = 1024;
   facadeCanvas.height = 256;
   const fCtx = facadeCanvas.getContext('2d');
   if (fCtx) {
-    // Crisp bright white painted architectural facade
-    fCtx.fillStyle = '#f8fafc';
+    // Warm architectural ivory/sandstone concrete (prevents white blowout)
+    fCtx.fillStyle = '#ebe3d3';
     fCtx.fillRect(0, 0, 1024, 256);
 
-    // Subtle double horizontal floor window bands (makes each structural bay look tall & detailed)
     const drawWindowBand = (x: number, y: number, w: number, h: number) => {
-      fCtx.fillStyle = '#071526';
-      fCtx.fillRect(x, y, w, h);
-      // Subtle glass reflection highlight
+      // Crisp dark frame surround
+      fCtx.fillStyle = '#334155';
+      fCtx.fillRect(x - 2, y - 2, w + 4, h + 4);
+
+      // Deep teal-cyan architectural glass
       const wg = fCtx.createLinearGradient(x, y, x + w, y + h);
-      wg.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
-      wg.addColorStop(0.5, 'rgba(14, 165, 233, 0.14)');
-      wg.addColorStop(1, 'rgba(255, 255, 255, 0.22)');
+      wg.addColorStop(0, '#145a73');
+      wg.addColorStop(0.55, '#1d7691');
+      wg.addColorStop(1, '#104a60');
       fCtx.fillStyle = wg;
-      fCtx.fillRect(x + 2, y + 2, w - 4, h - 4);
-      // Mullion dividers
-      fCtx.fillStyle = '#64748b';
+      fCtx.fillRect(x, y, w, h);
+
+      // Subtle clean sill/mullion dividers
+      fCtx.fillStyle = '#cbd5e1';
       const divs = Math.max(2, Math.round(w / 46));
       for (let d = 1; d < divs; d++) {
         fCtx.fillRect(x + (w / divs) * d - 1.5, y, 3, h);
@@ -127,8 +129,8 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
       drawWindowBand(wx, 134, ww, 58);
     });
 
-    // Subtle concrete horizontal shadow joint line
-    fCtx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+    // Crisp horizontal shadow slab trim
+    fCtx.fillStyle = '#94a3b8';
     fCtx.fillRect(0, 110, 1024, 3);
     fCtx.fillRect(0, 246, 1024, 4);
   }
@@ -192,9 +194,9 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   flyCanvas.height = 128;
   const fyCtx = flyCanvas.getContext('2d');
   if (fyCtx) {
-    fyCtx.fillStyle = '#f8fafc';
+    fyCtx.fillStyle = '#eff4fa';
     fyCtx.fillRect(0, 0, 512, 128);
-    fyCtx.fillStyle = '#153fb3';
+    fyCtx.fillStyle = '#1e4fd6';
     const tileW = 128;
     for (let x = 0; x < 512; x += tileW) {
       fyCtx.beginPath();
@@ -205,7 +207,6 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
       fyCtx.closePath();
       fyCtx.fill();
     }
-    // Top & bottom concrete trim lines
     fyCtx.fillStyle = '#94a3b8';
     fyCtx.fillRect(0, 0, 512, 8);
     fyCtx.fillRect(0, 120, 512, 8);
@@ -217,36 +218,32 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   flyoverDiamondMap.repeat.set(16, 1);
   flyoverDiamondMap.anisotropy = maxAniso;
 
-  // 6. Realistic Multi-Lane Deep Asphalt Road Texture
+  // 6. Realistic Multi-Lane Deep Slate Asphalt Road Texture
   const roadCanvas = document.createElement('canvas');
   roadCanvas.width = 512;
   roadCanvas.height = 512;
   const rCtx = roadCanvas.getContext('2d');
   if (rCtx) {
     const rand = seededRand(8813);
-    rCtx.fillStyle = '#1c232e';
+    rCtx.fillStyle = '#2d323b';
     rCtx.fillRect(0, 0, 512, 512);
 
-    // Asphalt mineral aggregate grain
     for (let i = 0; i < 7000; i++) {
       const x = rand() * 512;
       const y = rand() * 512;
-      const g = Math.floor(20 + rand() * 26);
-      rCtx.fillStyle = `rgb(${g}, ${g + 4}, ${g + 10})`;
+      const g = Math.floor(34 + rand() * 24);
+      rCtx.fillStyle = `rgb(${g}, ${g + 3}, ${g + 8})`;
       rCtx.fillRect(x, y, 2, 2);
     }
 
-    // Crisp outer shoulder edges
-    rCtx.fillStyle = '#f8fafc';
+    rCtx.fillStyle = '#e2e8f0';
     rCtx.fillRect(0, 18, 512, 8);
     rCtx.fillRect(0, 486, 512, 8);
 
-    // Center double yellow median divider
-    rCtx.fillStyle = '#facc15';
+    rCtx.fillStyle = '#eab308';
     rCtx.fillRect(0, 248, 512, 5);
     rCtx.fillRect(0, 259, 512, 5);
 
-    // Dashed lane stripes on upper & lower lanes
     rCtx.fillStyle = '#f8fafc';
     for (let x = 20; x < 512; x += 96) {
       rCtx.fillRect(x, 128, 52, 6);
@@ -301,13 +298,15 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   const pCtx = plazaCanvas.getContext('2d');
   if (pCtx) {
     const rand = seededRand(9012);
-    pCtx.fillStyle = '#9aa6b8';
+    pCtx.fillStyle = '#aea38f';
     pCtx.fillRect(0, 0, 512, 512);
     for (let gx = 0; gx < 8; gx++) {
       for (let gy = 0; gy < 8; gy++) {
-        const delta = Math.floor((rand() - 0.5) * 18);
-        const base = 172 + delta;
-        pCtx.fillStyle = `rgb(${base}, ${base + 6}, ${base + 14})`;
+        const delta = Math.floor((rand() - 0.5) * 14);
+        const r = 198 + delta;
+        const g = 188 + delta;
+        const b = 170 + delta;
+        pCtx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         pCtx.fillRect(gx * 64 + 1, gy * 64 + 1, 62, 62);
       }
     }
@@ -405,18 +404,18 @@ export function createProceduralTextureSet(maxAniso: number): ProceduralTextureS
   const contactShadowMap = track(new THREE.CanvasTexture(shadowCanvas));
   contactShadowMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 12. Crystal-Clear Deep Azure Sky Dome (Zero Horizon Fog)
+  // 12. Crystal-Clear Cerulean Sky Dome (Matches Clean Architectural Daylight Sky)
   const skyCanvas = document.createElement('canvas');
   skyCanvas.width = 32;
   skyCanvas.height = 512;
   const skyCtx = skyCanvas.getContext('2d');
   if (skyCtx) {
     const grad = skyCtx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.0, '#0c3c78');
-    grad.addColorStop(0.28, '#1a66b3');
-    grad.addColorStop(0.49, '#53a5e3');
-    grad.addColorStop(0.56, '#1e293b');
-    grad.addColorStop(1.0, '#0f172a');
+    grad.addColorStop(0.0, '#1e88c9');
+    grad.addColorStop(0.28, '#38a8df');
+    grad.addColorStop(0.49, '#62cbf0');
+    grad.addColorStop(0.56, '#263447');
+    grad.addColorStop(1.0, '#162030');
     skyCtx.fillStyle = grad;
     skyCtx.fillRect(0, 0, 32, 512);
   }
