@@ -9,8 +9,6 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   Play,
   Pause,
-  SkipBack,
-  SkipForward,
   RotateCcw,
   Droplet,
   ShieldCheck,
@@ -20,10 +18,10 @@ import {
   Minimize2,
   ChevronDown,
   ChevronUp,
-  AlertTriangle,
   Building2,
   Activity,
-  ScanLine
+  ScanLine,
+  Layers
 } from 'lucide-react';
 import {
   BUILDING_FLOORS,
@@ -68,7 +66,8 @@ export const HeroPipe3DScene: React.FC = () => {
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [cinematicOrbit, setCinematicOrbit] = useState<boolean>(false);
   const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
-  const [hudExpanded, setHudExpanded] = useState<boolean>(true);
+  const [hudExpanded, setHudExpanded] = useState<boolean>(false);
+  const [floorMenuOpen, setFloorMenuOpen] = useState<boolean>(false);
 
   const [autoTourPlaying, setAutoTourPlaying] = useState<boolean>(true);
   const [stageIndex, setStageIndex] = useState<number>(0);
@@ -180,6 +179,7 @@ export const HeroPipe3DScene: React.FC = () => {
 
   // Focus camera smoothly on a chosen building floor
   const handleSelectFloor = (floorNum: number | null) => {
+    setFloorMenuOpen(false);
     setAutoTourPlaying(false);
     setCinematicOrbit(false);
     liveRef.current.autoTourPlaying = false;
@@ -510,7 +510,7 @@ export const HeroPipe3DScene: React.FC = () => {
       const elapsed = clock.elapsedTime;
       const live = liveRef.current;
 
-      // 1. Advance Cinematic 9-Stage Choreography if Auto-Tour Playing
+      // 1. Advance Cinematic 5-Stage Choreography if Auto-Tour Playing
       if (live.autoTourPlaying) {
         const currentStage = CINEMATIC_STAGES[live.stageIndex];
         live.stageElapsed += delta;
@@ -582,6 +582,30 @@ export const HeroPipe3DScene: React.FC = () => {
         scene.fog.color.copy(scene.background as THREE.Color);
       }
       skyMat.color.lerp(isXray ? _xraySkyTint : _daySkyTint, 1 - Math.exp(-xrayBlendSpeed * delta));
+
+      building.nabannaFacadeMat.opacity = THREE.MathUtils.damp(
+        building.nabannaFacadeMat.opacity,
+        isXray ? 0.08 : 1.0,
+        xrayBlendSpeed,
+        delta
+      );
+      building.nabannaFacadeMat.depthWrite = building.nabannaFacadeMat.opacity > 0.5;
+
+      building.nabannaSkyBlueMat.opacity = THREE.MathUtils.damp(
+        building.nabannaSkyBlueMat.opacity,
+        isXray ? 0.14 : 1.0,
+        xrayBlendSpeed,
+        delta
+      );
+      building.nabannaSkyBlueMat.depthWrite = building.nabannaSkyBlueMat.opacity > 0.5;
+
+      building.nabannaRoyalBlueMat.opacity = THREE.MathUtils.damp(
+        building.nabannaRoyalBlueMat.opacity,
+        isXray ? 0.18 : 1.0,
+        xrayBlendSpeed,
+        delta
+      );
+      building.nabannaRoyalBlueMat.depthWrite = building.nabannaRoyalBlueMat.opacity > 0.5;
 
       building.exteriorGlassMat.opacity = THREE.MathUtils.damp(
         building.exteriorGlassMat.opacity,
@@ -664,7 +688,8 @@ export const HeroPipe3DScene: React.FC = () => {
         }
       });
 
-      // 5. Update Plumbing Flow, Sensor Strips & Leakage Physics
+      // 5. Update Surrounding Traffic, Flag & Plumbing Simulation
+      building.updateEnvironment(elapsed);
       pipeNetwork.updateSimulation(elapsed, delta, {
         leakActive: live.leakActive,
         sensorContacted: live.sensorContacted,
@@ -723,43 +748,16 @@ export const HeroPipe3DScene: React.FC = () => {
     };
   }, []);
 
-  // Derive clear technical HUD strings
+  // Derive lightweight technical status labels
   const activeStage = CINEMATIC_STAGES[stageIndex];
-  const systemStatusText =
+  const shortStatusLabel =
     leakActive && signalTravelling
-      ? 'ALERT DISPATCHED (SIMULATED)'
+      ? 'LEAK ALERT · F3 JOINT B'
       : leakActive
-      ? 'SEEPAGE IN PROGRESS'
-      : 'MONITORING NORMAL';
+      ? 'SEEPAGE · F3 JOINT B'
+      : 'NORMAL FLOW';
 
-  const currentFloorText =
-    selectedFloor === null
-      ? 'ALL FLOORS (1F–6F + ROOF)'
-      : `FLOOR ${selectedFloor} · ${BUILDING_FLOORS[selectedFloor - 1]?.wingName.toUpperCase()}`;
-
-  const waterFlowText = leakActive
-    ? 'ACTIVE FLOW + F3 JOINT SEEPAGE'
-    : 'NORMAL PRESSURIZED FLOW';
-
-  const sensorStripText = !showSensors
-    ? 'HIDDEN (LAYER OFF)'
-    : leakActive && signalTravelling
-    ? 'ELECTROLYTIC BRIDGE DETECTED'
-    : leakActive && sensorContacted
-    ? 'MOISTURE CONTACT ON INVERT'
-    : 'DRY BASELINE (ALL NODES)';
-
-  const alertLevelText =
-    leakActive && signalTravelling
-      ? 'LEAK DETECTED · ACTION ADVISORY'
-      : leakActive
-      ? 'LOCALIZED MOISTURE RISING'
-      : 'NONE · ALL CLEAR';
-
-  const detectionLocationText =
-    leakActive && (sensorContacted || signalTravelling)
-      ? 'FLOOR 3 · EAST CORRIDOR JOINT B'
-      : 'NO ACTIVE LEAK LOCATION';
+  const currentFloorLabel = selectedFloor === null ? 'All Floors' : `Floor ${selectedFloor}`;
 
   return (
     <div
@@ -774,7 +772,7 @@ export const HeroPipe3DScene: React.FC = () => {
       <div
         ref={mountRef}
         className="absolute inset-0 cursor-grab active:cursor-grabbing"
-        aria-label="Interactive Nabanna-inspired 3D architectural and pipeline digital twin for SEEPORA leak detection"
+        aria-label="Interactive Nabanna Bhavan 3D architectural and pipeline digital twin for SEEPORA leak detection"
       />
 
       {/* Progressive Loading Backdrop */}
@@ -782,7 +780,7 @@ export const HeroPipe3DScene: React.FC = () => {
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950 text-slate-200 p-6 text-center space-y-2">
           <Building2 className="w-8 h-8 text-cyan-400" />
           <p className="text-sm font-semibold">Initializing 3D Architectural Digital Twin...</p>
-          <p className="text-xs text-slate-400 font-mono">Nabanna Structural Shell & 6-Floor Pipe Network</p>
+          <p className="text-xs text-slate-400 font-mono">Nabanna Bhavan & 6-Floor Pipe Network</p>
         </div>
       )}
 
@@ -797,18 +795,16 @@ export const HeroPipe3DScene: React.FC = () => {
         </div>
       )}
 
-      {/* Top Cinematic Inspection HUD (No backdrop-blur over WebGL, no pulsating dots) */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 z-10 flex flex-col gap-1.5">
-        {/* Primary Compact Bar */}
-        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-white shadow-md">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums">
+      {/* Minimal Top Bar + Optional Compact Telemetry Drawer (No backdrop-blur over WebGL) */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 z-10 flex flex-col items-stretch gap-1.5">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/88 border border-slate-700/80 text-white shadow-md">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono tabular-nums">
             <div className="flex items-center gap-1.5 font-bold text-cyan-300">
               <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              <span className="whitespace-nowrap">SEEPORA DIGITAL TWIN</span>
+              <span className="whitespace-nowrap">SEEPORA · NABANNA</span>
             </div>
-            <span className="text-slate-600 hidden sm:inline">|</span>
             <span
-              className={`px-2 py-0.5 rounded font-bold whitespace-nowrap ${
+              className={`px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${
                 leakActive && signalTravelling
                   ? 'bg-red-600/90 text-white border border-red-400'
                   : leakActive
@@ -816,9 +812,9 @@ export const HeroPipe3DScene: React.FC = () => {
                   : 'bg-sky-900/90 text-sky-200 border border-sky-600/60'
               }`}
             >
-              {alertLevelText}
+              {shortStatusLabel}
             </span>
-            <span className="text-slate-300 hidden md:inline whitespace-nowrap">
+            <span className="text-slate-300 hidden sm:inline whitespace-nowrap text-[10px]">
               {activeStage.code} · {activeStage.title}
             </span>
           </div>
@@ -827,18 +823,18 @@ export const HeroPipe3DScene: React.FC = () => {
             <button
               type="button"
               onClick={() => setHudExpanded((v) => !v)}
-              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              title="Toggle inspection telemetry grid"
+              className="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title="Show or hide engineering details"
             >
-              <span>{hudExpanded ? 'Compact HUD' : 'Full HUD'}</span>
+              <span>{hudExpanded ? 'Hide Info' : 'Info'}</span>
               {hudExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             </button>
 
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              title={isExpanded ? 'Exit Fullscreen (Esc)' : 'Open Fullscreen 3D Simulation'}
+              className="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title={isExpanded ? 'Exit Fullscreen (Esc)' : 'Fullscreen 3D Simulation'}
               aria-label={isExpanded ? 'Exit fullscreen' : 'Enter fullscreen'}
             >
               {isExpanded ? <Minimize2 className="w-3 h-3 text-cyan-400" /> : <Maximize2 className="w-3 h-3 text-cyan-400" />}
@@ -847,323 +843,228 @@ export const HeroPipe3DScene: React.FC = () => {
           </div>
         </div>
 
-        {/* 8-Parameter Engineering Inspection Grid */}
+        {/* Optional Lightweight 4-Item Telemetry Strip (Hidden by default to keep viewport clear) */}
         {hudExpanded && (
-          <div className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-2 rounded-xl bg-slate-950/88 border border-slate-800 text-[10px] font-mono tabular-nums shadow-sm">
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="text-slate-400 truncate">SEEPORA SYSTEM STATUS</div>
-              <div className={`font-bold truncate ${leakActive ? 'text-amber-300' : 'text-sky-300'}`}>
-                {systemStatusText}
-              </div>
+          <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-[10px] font-mono text-slate-200 shadow-sm">
+            <div>
+              <span className="text-slate-400">STAGE: </span>
+              <span className="text-cyan-300 font-semibold">{activeStage.subtitle}</span>
             </div>
-
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="text-slate-400 truncate">BUILDING PIPELINE NETWORK</div>
-              <div className="font-semibold text-white truncate">NABANNA-STYLE 6F RISER</div>
-            </div>
-
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="text-slate-400 truncate">CURRENT FLOOR</div>
-              <div className="font-semibold text-cyan-200 truncate">{currentFloorText}</div>
-            </div>
-
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="text-slate-400 truncate">WATER FLOW STATUS</div>
-              <div className={`font-semibold truncate ${leakActive ? 'text-amber-300' : 'text-sky-300'}`}>
-                {waterFlowText}
-              </div>
-            </div>
-
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="text-slate-400 truncate">SENSOR STRIP STATUS</div>
-              <div
-                className={`font-bold truncate ${
-                  leakActive && signalTravelling
-                    ? 'text-red-400'
-                    : leakActive && sensorContacted
-                    ? 'text-amber-300'
-                    : 'text-slate-200'
-                }`}
-              >
-                {sensorStripText}
-              </div>
-            </div>
-
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="text-slate-400 truncate">LEAK DETECTION ALERT</div>
-              <div
-                className={`font-bold truncate flex items-center gap-1 ${
-                  leakActive && signalTravelling
-                    ? 'text-red-400'
-                    : leakActive
-                    ? 'text-amber-300'
-                    : 'text-sky-300'
-                }`}
-              >
-                {leakActive && <AlertTriangle className="w-3 h-3 shrink-0" />}
-                <span className="truncate">{alertLevelText}</span>
-              </div>
-            </div>
-
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="text-slate-400 truncate">DETECTION LOCATION</div>
-              <div
-                className={`font-semibold truncate ${
-                  leakActive && sensorContacted ? 'text-orange-300' : 'text-slate-300'
-                }`}
-              >
-                {detectionLocationText}
-              </div>
-            </div>
-
-            <div className="px-2 py-1 rounded bg-slate-900/90 border border-slate-800">
-              <div className="flex items-center justify-between text-slate-400">
-                <span>SIMULATION PROGRESS</span>
-                <span className="text-cyan-300 font-bold">{stageProgressPct}%</span>
-              </div>
-              <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
-                <div
-                  className={`h-full transition-all duration-300 ${
-                    leakActive ? 'bg-orange-500' : 'bg-sky-400'
-                  }`}
-                  style={{ width: `${stageProgressPct}%` }}
-                />
-              </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                <span className="text-slate-400">FLOOR: </span>
+                <span className="text-white font-semibold">{currentFloorLabel}</span>
+              </span>
+              <span>
+                <span className="text-slate-400">STRIP: </span>
+                <span className={leakActive && sensorContacted ? 'text-amber-300 font-bold' : 'text-sky-300'}>
+                  {!showSensors ? 'Hidden' : leakActive && signalTravelling ? 'Alert Sent' : leakActive && sensorContacted ? 'Wet Contact' : 'Dry'}
+                </span>
+              </span>
+              <span className="text-slate-400">Simulated Digital Twin ({stageProgressPct}%)</span>
             </div>
           </div>
         )}
       </div>
 
-      {/* Collapsible Bottom Control Dock (Zero Mid-Viewport Obstruction) */}
+      {/* Single Ultra-Compact Bottom Control Dock */}
       <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-col items-center">
-        {/* Collapse Toggle Pill */}
-        <button
-          type="button"
-          onClick={() => setDockCollapsed((c) => !c)}
-          className="pointer-events-auto mb-1 px-3 py-1 rounded-t-lg bg-slate-950/92 border border-b-0 border-slate-700 text-[10px] font-mono text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer"
-        >
-          {dockCollapsed ? (
-            <>
-              <ChevronUp className="w-3 h-3 text-cyan-400" />
-              <span>Show Twin Controls</span>
-            </>
-          ) : (
-            <>
-              <ChevronDown className="w-3 h-3 text-cyan-400" />
-              <span>Hide Controls · {activeStage.phaseLabel}</span>
-            </>
-          )}
-        </button>
+        {dockCollapsed ? (
+          <button
+            type="button"
+            onClick={() => setDockCollapsed(false)}
+            className="pointer-events-auto px-3 py-1 rounded-lg bg-slate-950/90 border border-slate-700 text-[10px] font-mono text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer shadow-md"
+          >
+            <ChevronUp className="w-3 h-3 text-cyan-400" />
+            <span>Controls</span>
+          </button>
+        ) : (
+          <div className="pointer-events-auto relative max-w-full rounded-xl bg-slate-950/90 border border-slate-700/90 px-2.5 py-1.5 text-white shadow-xl flex flex-wrap items-center justify-center gap-1.5">
+            {/* Play / Pause & Reset */}
+            <button
+              type="button"
+              onClick={() => {
+                const nextPlay = !autoTourPlaying;
+                setAutoTourPlaying(nextPlay);
+                liveRef.current.autoTourPlaying = nextPlay;
+                if (nextPlay) {
+                  liveRef.current.cameraTransitionActive = true;
+                  const st = CINEMATIC_STAGES[liveRef.current.stageIndex];
+                  _desiredCamPos.set(...st.cameraPos);
+                  _desiredTarget.set(...st.targetPos);
+                }
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap"
+            >
+              {autoTourPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              <span>{autoTourPlaying ? 'Pause' : 'Play'}</span>
+            </button>
 
-        {!dockCollapsed && (
-          <div className="pointer-events-auto w-full max-w-[920px] rounded-xl bg-slate-950/92 border border-slate-700/90 p-2.5 text-white shadow-xl space-y-2">
-            {/* Row 1: Cinematic Step Caption + Primary Interactive Toggles */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {/* Stage Transport */}
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => applyStage(stageIndex - 1, false)}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
-                  title="Previous sequence stage"
-                >
-                  <SkipBack className="w-3.5 h-3.5" />
-                </button>
+            <button
+              type="button"
+              onClick={handleResetView}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+              title="Reset Tour & Camera"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextPlay = !autoTourPlaying;
-                    setAutoTourPlaying(nextPlay);
-                    liveRef.current.autoTourPlaying = nextPlay;
-                    if (nextPlay) {
-                      liveRef.current.cameraTransitionActive = true;
-                      const st = CINEMATIC_STAGES[liveRef.current.stageIndex];
-                      _desiredCamPos.set(...st.cameraPos);
-                      _desiredTarget.set(...st.targetPos);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-mono font-bold cursor-pointer whitespace-nowrap"
-                >
-                  {autoTourPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  <span>{autoTourPlaying ? 'Pause Tour' : 'Play Tour'}</span>
-                </button>
+            {/* Cinematic Building vs Pipe X-Ray Switch */}
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-900 border border-slate-700">
+              <button
+                type="button"
+                onClick={handleSelectCinematicBuilding}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  viewMode === 'building' ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Building2 className="w-3 h-3" />
+                <span>Cinematic View</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSelectPipeXray}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  viewMode === 'plumbing' ? 'bg-cyan-600 text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <ScanLine className="w-3 h-3" />
+                <span>Pipe X-Ray</span>
+              </button>
+            </div>
 
-                <button
-                  type="button"
-                  onClick={() => applyStage(stageIndex + 1, false)}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
-                  title="Next sequence stage"
-                >
-                  <SkipForward className="w-3.5 h-3.5" />
-                </button>
+            {/* Trigger / Reset Leak */}
+            <button
+              type="button"
+              onClick={handleToggleManualLeak}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
+                leakActive
+                  ? 'bg-red-600 hover:bg-red-500 border-red-400 text-white'
+                  : 'bg-orange-600 hover:bg-orange-500 border-orange-400 text-white'
+              }`}
+            >
+              {leakActive ? (
+                <>
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>Clear Leak</span>
+                </>
+              ) : (
+                <>
+                  <Droplet className="w-3 h-3" />
+                  <span>Trigger Leak</span>
+                </>
+              )}
+            </button>
 
-                <button
-                  type="button"
-                  onClick={handleResetView}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
-                  title="Restart full aerial sequence"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              </div>
+            {/* Compact Floor Popover Selector */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setFloorMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-200 cursor-pointer whitespace-nowrap"
+                title="Select floor or pipe layer"
+              >
+                <Layers className="w-3 h-3 text-cyan-400" />
+                <span>{selectedFloor === null ? 'Floor: All' : `F${selectedFloor}`}</span>
+                <ChevronUp className={`w-3 h-3 transition-transform ${floorMenuOpen ? '' : 'rotate-180'}`} />
+              </button>
 
-              {/* Core Mode Controls: Cinematic Building, Pipe X-Ray, Sensors, Leak, Fullscreen */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* Segmented Architectural Mode Switch: Cinematic Building vs Pipe X-Ray */}
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-900 border border-slate-700">
-                  <button
-                    type="button"
-                    onClick={handleSelectCinematicBuilding}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      viewMode === 'building'
-                        ? 'bg-sky-600 text-white shadow-xs'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                    title="Cinematic architectural view of Nabanna Building"
-                  >
-                    <Building2 className="w-3 h-3" />
-                    <span>Cinematic View</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSelectPipeXray}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      viewMode === 'plumbing'
-                        ? 'bg-cyan-600 text-white shadow-xs'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                    title="Translucent X-Ray view revealing internal 6-floor water pipe network"
-                  >
-                    <ScanLine className="w-3 h-3" />
-                    <span>Pipe X-Ray</span>
-                  </button>
+              {floorMenuOpen && (
+                <div className="absolute bottom-full right-0 mb-1.5 w-48 p-2 rounded-xl bg-slate-950/95 border border-slate-700 shadow-2xl text-[10px] font-mono space-y-1.5">
+                  <div className="text-slate-400 uppercase tracking-wider">Focus Floor</div>
+                  <div className="grid grid-cols-4 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectFloor(null)}
+                      className={`px-1.5 py-1 rounded border cursor-pointer ${
+                        selectedFloor === null
+                          ? 'bg-sky-600 border-sky-400 text-white font-bold'
+                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {BUILDING_FLOORS.map((fl) => (
+                      <button
+                        key={fl.floor}
+                        type="button"
+                        onClick={() => handleSelectFloor(fl.floor)}
+                        className={`px-1.5 py-1 rounded border cursor-pointer ${
+                          selectedFloor === fl.floor
+                            ? 'bg-sky-600 border-sky-400 text-white font-bold'
+                            : fl.floor === 3 && leakActive
+                            ? 'bg-red-950 border-red-500 text-red-300 font-bold'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        F{fl.floor}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-slate-400 uppercase tracking-wider pt-1 border-t border-slate-800">Layer</div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(
+                      [
+                        { id: 'all', label: 'All Pipes' },
+                        { id: 'riser', label: 'Riser' },
+                        { id: 'branches', label: 'Branches' },
+                        { id: 'sensors', label: 'Sensors' }
+                      ] as { id: PipelineSectionId; label: string }[]
+                    ).map((sec) => (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveSection(sec.id);
+                          liveRef.current.activeSection = sec.id;
+                          setFloorMenuOpen(false);
+                        }}
+                        className={`px-1.5 py-1 rounded border cursor-pointer ${
+                          activeSection === sec.id
+                            ? 'bg-cyan-700 border-cyan-400 text-white font-bold'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {sec.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !showSensors;
-                    setShowSensors(next);
-                    liveRef.current.showSensors = next;
-                  }}
-                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold border cursor-pointer whitespace-nowrap ${
-                    showSensors
-                      ? 'bg-amber-950/80 border-amber-500/70 text-amber-200'
-                      : 'bg-slate-800 border-slate-700 text-slate-400'
-                  }`}
-                >
-                  {showSensors ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  <span>Strips</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleManualLeak}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold border cursor-pointer whitespace-nowrap ${
-                    leakActive
-                      ? 'bg-red-600 hover:bg-red-500 border-red-400 text-white'
-                      : 'bg-orange-600 hover:bg-orange-500 border-orange-400 text-white'
-                  }`}
-                >
-                  {leakActive ? (
-                    <>
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Reset Normal</span>
-                    </>
-                  ) : (
-                    <>
-                      <Droplet className="w-3.5 h-3.5" />
-                      <span>Trigger Leak</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleFullscreen}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border cursor-pointer whitespace-nowrap ${
-                    isExpanded
-                      ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-400 text-white'
-                      : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
-                  }`}
-                  title={isExpanded ? 'Exit Fullscreen View (Esc)' : 'Expand 3D Simulation to Fullscreen'}
-                >
-                  {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-                  <span>{isExpanded ? 'Exit Full' : 'Fullscreen'}</span>
-                </button>
-              </div>
+              )}
             </div>
 
-            {/* Row 2: Floor Selector + Pipeline Section Filter + Narrative Caption */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800 text-[10px] font-mono">
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-slate-400 mr-1">Floor:</span>
-                <button
-                  type="button"
-                  onClick={() => handleSelectFloor(null)}
-                  className={`px-2 py-0.5 rounded border cursor-pointer ${
-                    selectedFloor === null
-                      ? 'bg-sky-600 border-sky-400 text-white font-bold'
-                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  All
-                </button>
-                {BUILDING_FLOORS.map((fl) => (
-                  <button
-                    key={fl.floor}
-                    type="button"
-                    onClick={() => handleSelectFloor(fl.floor)}
-                    className={`px-2 py-0.5 rounded border cursor-pointer ${
-                      selectedFloor === fl.floor
-                        ? 'bg-sky-600 border-sky-400 text-white font-bold'
-                        : fl.floor === 3 && leakActive
-                        ? 'bg-red-950 border-red-500 text-red-300 font-bold'
-                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    F{fl.floor}
-                  </button>
-                ))}
-              </div>
+            {/* Strips Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !showSensors;
+                setShowSensors(next);
+                liveRef.current.showSensors = next;
+              }}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-semibold border cursor-pointer whitespace-nowrap ${
+                showSensors
+                  ? 'bg-amber-950/80 border-amber-500/70 text-amber-200'
+                  : 'bg-slate-800 border-slate-700 text-slate-400'
+              }`}
+              title="Show or hide SEEPORA surface sensor strips"
+            >
+              {showSensors ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+              <span>Strips</span>
+            </button>
 
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-slate-400 mr-1">Layer:</span>
-                {(
-                  [
-                    { id: 'all', label: 'All' },
-                    { id: 'riser', label: 'Riser' },
-                    { id: 'branches', label: 'Branches' },
-                    { id: 'sensors', label: 'Sensors' }
-                  ] as { id: PipelineSectionId; label: string }[]
-                ).map((sec) => (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveSection(sec.id);
-                      liveRef.current.activeSection = sec.id;
-                    }}
-                    className={`px-2 py-0.5 rounded border cursor-pointer ${
-                      activeSection === sec.id
-                        ? 'bg-cyan-700 border-cyan-400 text-white font-bold'
-                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {sec.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Subtle Narrative Caption & Simulation Accuracy Disclaimer */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[10px] text-slate-300 border-t border-slate-800/80 pt-1">
-              <span className="truncate">{activeStage.subtitle}</span>
-              <span className="text-slate-400 font-mono shrink-0">
-                Simulated Digital Twin · Drag to Orbit · Scroll to Zoom
-              </span>
-            </div>
+            {/* Collapse Controls */}
+            <button
+              type="button"
+              onClick={() => {
+                setFloorMenuOpen(false);
+                setDockCollapsed(true);
+              }}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+              title="Hide bottom controls"
+              aria-label="Hide bottom controls"
+            >
+              <ChevronDown className="w-3 h-3" />
+            </button>
           </div>
         )}
       </div>
