@@ -10,6 +10,7 @@ import { Footer } from './components/Footer';
 import { TwoMinuteTourModal } from './components/TwoMinuteTourModal';
 import { InstallAppModal } from './components/InstallAppModal';
 import { SevaFirstBriefModal } from './components/SevaFirstBriefModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { HomeView } from './pages/HomeView';
 import { HardwareView } from './pages/HardwareView';
 import { CostView } from './pages/CostView';
@@ -125,6 +126,8 @@ export default function App() {
         isOpen={isBriefOpen}
         onClose={() => setIsBriefOpen(false)}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

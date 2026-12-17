@@ -1,8 +1,9 @@
 import React from 'react';
 import { PageTab } from '../types';
-import { ShieldAlert, Cpu, Award, ExternalLink, Download, Play, Mail, Globe } from 'lucide-react';
+import { ShieldAlert, Cpu, Award, ExternalLink, Download, Play, Mail, Globe, CheckCircle2, WifiOff } from 'lucide-react';
 import { SeeporaLogo } from './SeeporaLogo';
 import { PROJECT_METADATA } from '../data/projectData';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface FooterProps {
   onTabChange: (tab: PageTab) => void;
@@ -17,6 +18,8 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenTour,
   onOpenInstallApp
 }) => {
+  const { isInstalled, offlineReady, isOnline } = usePWAInstall();
+
   return (
     <footer className="bg-slate-900 text-slate-400 text-sm border-t border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -26,13 +29,20 @@ export const Footer: React.FC<FooterProps> = ({
             <div className="flex items-center gap-2.5">
               <SeeporaLogo className="w-8 h-8 shrink-0" />
               <span className="text-lg font-bold tracking-tight text-white">SEEPORA</span>
+              {!isOnline && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-900/70 border border-amber-500/50 text-amber-200 text-[10px] font-mono">
+                  <WifiOff className="w-3 h-3" />
+                  <span>Offline</span>
+                </span>
+              )}
             </div>
 
-            {/* Official Badge & Seva First Innovation Brief in Footer */}
+            {/* Official Badge & Quick Utilities */}
             <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
                 onClick={() => onOpenBrief?.()}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-500/60 text-amber-300 text-xs font-semibold transition-colors cursor-pointer group shadow-sm"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-500/60 text-amber-300 text-xs font-semibold transition-colors cursor-pointer group shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 title="Open official Seva First Innovation Brief"
               >
                 <Award className="w-4 h-4 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
@@ -43,19 +53,32 @@ export const Footer: React.FC<FooterProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => onOpenTour?.()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 <Play className="w-3.5 h-3.5 text-rose-400" />
                 <span>2-Min Tour PPT</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => onOpenInstallApp?.()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                aria-label="Download full SEEPORA website app for complete offline use"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-200 hover:text-white text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                title="Install the entire SEEPORA website as a standalone app that works 100% offline"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Download App</span>
+                {isInstalled ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-emerald-400" />
+                )}
+                <span>{isInstalled ? 'Offline App Installed' : 'Download Offline App'}</span>
+                {offlineReady && !isInstalled && (
+                  <span className="text-[10px] font-mono bg-emerald-500/20 px-1.5 py-0.2 rounded text-emerald-300">
+                    Offline Ready
+                  </span>
+                )}
               </button>
             </div>
 
@@ -122,62 +145,70 @@ export const Footer: React.FC<FooterProps> = ({
             <ul className="space-y-2 text-xs">
               <li>
                 <button
+                  type="button"
                   onClick={() => onTabChange('home')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   Home & Overview
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onTabChange('hardware')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   Hardware & Lab Evidence
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onTabChange('cost')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   ₹600 Itemised Cost BOM
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onTabChange('pilot')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   School Pilot Deployment Plan
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onTabChange('research')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   Research & Trials Matrix
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onTabChange('lab')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   Interactive Pipeline Lab
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onTabChange('about')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                 >
                   About (Affan Adil & Mentor)
                 </button>
               </li>
               <li className="pt-2 border-t border-slate-800 space-y-1.5">
                 <button
+                  type="button"
                   onClick={() => onOpenBrief?.()}
                   className="flex items-center gap-1.5 text-amber-400 hover:text-amber-300 transition-colors font-semibold cursor-pointer"
                 >
@@ -216,20 +247,33 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Project SEEPORA. Affan Adil · PM Shri Jawahar Navodaya Vidyalaya.</p>
-          <div className="flex flex-wrap items-center gap-3 text-slate-400">
+        {/* Bottom Bar with Compact Offline App Download Option */}
+        <div className="pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+          <p className="text-slate-500">
+            © {new Date().getFullYear()} Project SEEPORA. Affan Adil · PM Shri Jawahar Navodaya Vidyalaya.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <span>Principal: Sandip Dutta</span>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <button
+              type="button"
+              onClick={() => onOpenInstallApp?.()}
+              aria-label="Download full website app for complete offline access"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 hover:text-emerald-200 font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              <Download className="w-3 h-3" />
+              <span>{isInstalled ? 'Offline App Active' : 'Get Offline App'}</span>
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
               onClick={() => onOpenBrief?.()}
-              className="text-amber-400 hover:text-amber-300 font-semibold cursor-pointer underline underline-offset-2 flex items-center gap-1"
+              className="text-amber-400 hover:text-amber-300 font-semibold cursor-pointer underline underline-offset-2 flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
             >
               <Award className="w-3.5 h-3.5" />
               <span>Seva First Innovation Brief</span>
             </button>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a
               href="https://pipeguards.vercel.app/"
               target="_blank"
