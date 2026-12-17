@@ -429,7 +429,10 @@ export const LabBenchSensorSim: React.FC = () => {
       return;
     }
 
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    const isCompactViewport = window.innerWidth < 1024;
+    renderer.setPixelRatio(
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isCompactViewport ? 1.5 : 2)
+    );
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -899,6 +902,15 @@ export const LabBenchSensorSim: React.FC = () => {
     const clock = new THREE.Clock();
     let frameId = 0;
     let uiCounter = 0;
+    let isVisible = true;
+
+    const visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 }
+    );
+    visibilityObserver.observe(container);
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -923,6 +935,15 @@ export const LabBenchSensorSim: React.FC = () => {
 
     const tick = () => {
       if (disposed) return;
+      if (!isVisible || document.hidden) {
+        clock.getDelta();
+        if (isSoftwareGl) {
+          frameId = window.setTimeout(tick, 200);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+        return;
+      }
 
       const rawDelta = Math.min(clock.getDelta(), 0.08);
       const live = liveRef.current;
@@ -1202,6 +1223,7 @@ export const LabBenchSensorSim: React.FC = () => {
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(resizeRaf);
       clearTimeout(frameId);
+      visibilityObserver.disconnect();
       ro.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
@@ -1334,7 +1356,7 @@ export const LabBenchSensorSim: React.FC = () => {
         {/* 3D WebGL Bench Viewport */}
         <div
           className={`lg:col-span-7 relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950 ${
-            isFullscreen ? 'min-h-[420px]' : 'h-[360px] sm:h-[420px]'
+            isFullscreen ? 'min-h-[380px] flex-1' : 'h-[290px] sm:h-[360px] lg:h-[420px]'
           }`}
         >
           <div

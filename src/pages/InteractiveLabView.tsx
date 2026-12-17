@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Sliders,
   Play,
@@ -21,7 +21,10 @@ import {
   Box,
   Layers
 } from 'lucide-react';
-import { VirtualLab3DScene } from '../components/VirtualLab3DScene';
+
+const VirtualLab3DScene = lazy(() =>
+  import('../components/VirtualLab3DScene').then((m) => ({ default: m.VirtualLab3DScene }))
+);
 
 type PipeMaterial = 'PVC' | 'HDPE' | 'IRON' | 'COPPER';
 type RigPerspective = 'THREED' | 'LONGITUDINAL' | 'CROSS_SECTION';
@@ -751,9 +754,9 @@ export const InteractiveLabView: React.FC<InteractiveLabViewProps> = ({
         </div>
 
         {/* 2. Main Lab Grid: Left Physical Controls (4 cols) + Right Simulation Stage & Telemetry (8 cols) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column (4 cols): Physical Controls */}
-          <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          {/* Left Column (4 cols on desktop, second on mobile/tablet so 3D viewport sits first) */}
+          <div className="order-2 lg:order-1 lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-5 sm:space-y-6">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-blue-600" />
@@ -1002,8 +1005,8 @@ export const InteractiveLabView: React.FC<InteractiveLabViewProps> = ({
             </div>
           </div>
 
-          {/* Right Column (8 cols): Simulation Controls, Formal Pipe Apparatus & Scope */}
-          <div className="lg:col-span-8 space-y-6">
+          {/* Right Column (8 cols on desktop, first on mobile/tablet) */}
+          <div className="order-1 lg:order-2 lg:col-span-8 space-y-5 sm:space-y-6">
             {/* Simulation & Leak Control Panel */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
               <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
@@ -1191,32 +1194,41 @@ export const InteractiveLabView: React.FC<InteractiveLabViewProps> = ({
 
               {/* VIEW 0: Hyper-Realistic 3D Studio Rig (Default Flagship Attraction) */}
               {perspective === 'THREED' ? (
-                <VirtualLab3DScene
-                  pipeMaterial={pipeMaterial}
-                  flowRate={flowRate}
-                  pressure={pressure}
-                  crackSize={crackSize}
-                  externalRain={externalRain}
-                  dualStripMode={dualStripMode}
-                  leakAxialPercent={leakAxialPercent}
-                  leakAngularPos={leakAngularPos}
-                  showStreamlines={showStreamlines}
-                  showLeakVisuals={showLeakVisuals}
-                  showSensorPulses={showSensorPulses}
-                  cutawayMode={cutawayMode}
-                  isSimPlaying={isSimPlaying}
-                  simSpeed={simSpeed}
-                  invertResistanceKOhms={invertResistanceKOhms}
-                  crownResistanceKOhms={crownResistanceKOhms}
-                  invertVoltage={invertVoltage}
-                  invertWettingPercent={invertWettingPercent}
-                  crownWettingPercent={crownWettingPercent}
-                  classificationLabel={classification.label}
-                  classificationType={classification.type}
-                  isAlert={classification.isAlert}
-                  onRelocateLeakAxial={(pct) => setLeakAxialPercent(pct)}
-                  onToggleCutaway={() => setCutawayMode((c) => !c)}
-                />
+                <Suspense
+                  fallback={
+                    <div className="w-full h-[340px] sm:h-[430px] lg:h-[500px] rounded-2xl border border-slate-200 bg-[#0c1524] flex flex-col items-center justify-center gap-2 text-slate-300">
+                      <div className="w-7 h-7 border-2 border-sky-400 border-t-transparent rounded-full animate-spin" />
+                      <span className="text-xs font-mono text-sky-300">Loading 3D Pipeline Test Bench...</span>
+                    </div>
+                  }
+                >
+                  <VirtualLab3DScene
+                    pipeMaterial={pipeMaterial}
+                    flowRate={flowRate}
+                    pressure={pressure}
+                    crackSize={crackSize}
+                    externalRain={externalRain}
+                    dualStripMode={dualStripMode}
+                    leakAxialPercent={leakAxialPercent}
+                    leakAngularPos={leakAngularPos}
+                    showStreamlines={showStreamlines}
+                    showLeakVisuals={showLeakVisuals}
+                    showSensorPulses={showSensorPulses}
+                    cutawayMode={cutawayMode}
+                    isSimPlaying={isSimPlaying}
+                    simSpeed={simSpeed}
+                    invertResistanceKOhms={invertResistanceKOhms}
+                    crownResistanceKOhms={crownResistanceKOhms}
+                    invertVoltage={invertVoltage}
+                    invertWettingPercent={invertWettingPercent}
+                    crownWettingPercent={crownWettingPercent}
+                    classificationLabel={classification.label}
+                    classificationType={classification.type}
+                    isAlert={classification.isAlert}
+                    onRelocateLeakAxial={(pct) => setLeakAxialPercent(pct)}
+                    onToggleCutaway={() => setCutawayMode((c) => !c)}
+                  />
+                </Suspense>
               ) : perspective === 'LONGITUDINAL' ? (
                 <div className="relative w-full h-[340px] sm:h-[380px] flex items-center justify-center bg-[#FAFBFD] rounded-lg border border-slate-200 overflow-hidden">
                   <svg

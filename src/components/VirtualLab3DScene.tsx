@@ -287,16 +287,20 @@ export const VirtualLab3DScene: React.FC<VirtualLab3DProps> = (props) => {
       antialias: !isSoftwareGl,
       powerPreference: 'high-performance'
     });
+    const isCompactViewport = window.innerWidth < 1024;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isCompactViewport ? 1.5 : 2)
+    );
     renderer.setSize(width, height, false);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -358,7 +362,8 @@ export const VirtualLab3DScene: React.FC<VirtualLab3DProps> = (props) => {
     keyLight.position.set(4.5, 6.5, 4.2);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(2048, 2048);
+      const shadowRes = isCompactViewport ? 1024 : 2048;
+      keyLight.shadow.mapSize.set(shadowRes, shadowRes);
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 18;
       keyLight.shadow.camera.left = -4;
@@ -964,6 +969,15 @@ export const VirtualLab3DScene: React.FC<VirtualLab3DProps> = (props) => {
     let simAccumTime = 0;
     let frameId = 0;
     let oledCounter = 0;
+    let isVisible = true;
+
+    const visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 }
+    );
+    visibilityObserver.observe(mount);
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -988,6 +1002,15 @@ export const VirtualLab3DScene: React.FC<VirtualLab3DProps> = (props) => {
 
     const tick = () => {
       if (disposed) return;
+      if (!isVisible || document.hidden) {
+        clock.getDelta();
+        if (isSoftwareGl) {
+          frameId = window.setTimeout(tick, 200);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+        return;
+      }
       const rawDelta = Math.min(clock.getDelta(), 0.08);
       const p = propsRef.current;
 
@@ -1229,6 +1252,7 @@ export const VirtualLab3DScene: React.FC<VirtualLab3DProps> = (props) => {
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(resizeRaf);
       clearTimeout(frameId);
+      visibilityObserver.disconnect();
       ro.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
@@ -1255,7 +1279,7 @@ export const VirtualLab3DScene: React.FC<VirtualLab3DProps> = (props) => {
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 bg-[#0c1524] flex flex-col'
-          : 'relative w-full h-[430px] sm:h-[500px] rounded-2xl overflow-hidden border border-slate-200 bg-[#0c1524]'
+          : 'relative w-full h-[340px] sm:h-[430px] lg:h-[500px] rounded-2xl overflow-hidden border border-slate-200 bg-[#0c1524]'
       }
     >
       {/* Dedicated WebGL Mount */}

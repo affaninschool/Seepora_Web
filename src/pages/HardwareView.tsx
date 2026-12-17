@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   MEASURED_BENCH_READINGS,
   LAB_80_TRIALS_EVIDENCE,
@@ -7,7 +7,10 @@ import {
 import heroImg from '../assets/images/hero_pipeline_rig_1791812665006.jpg';
 import sensorMacroImg from '../assets/images/lab_sensor_strip_macro_1791812691943.jpg';
 import breadboardImg from '../assets/images/lab_breadboard_bench_1797258043980.jpg';
-import { LabBenchSensorSim } from '../components/LabBenchSensorSim';
+
+const LabBenchSensorSim = lazy(() =>
+  import('../components/LabBenchSensorSim').then((m) => ({ default: m.LabBenchSensorSim }))
+);
 import {
   Cpu,
   CheckCircle2,
@@ -90,7 +93,7 @@ export const HardwareView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-16">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-10 sm:space-y-14">
       {/* 1. Header & Lead */}
       <div className="max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -129,7 +132,7 @@ export const HardwareView: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center font-mono font-bold text-xs">
               01
@@ -160,7 +163,7 @@ export const HardwareView: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="md:col-span-2 lg:col-span-1 p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-mono font-bold text-xs">
               03
             </div>
@@ -186,12 +189,14 @@ export const HardwareView: React.FC = () => {
               BENCH TRIALS UNDERWAY
             </span>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col">
               <img
                 src={heroImg}
                 alt="Physical laboratory 1-inch transparent pipe rig with horizontal FC-37 sensor strip"
-                className="w-full h-52 object-cover"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-48 sm:h-52 object-cover"
                 referrerPolicy="no-referrer"
               />
               <div className="p-3.5 bg-white text-xs text-slate-600 flex-1">
@@ -204,7 +209,9 @@ export const HardwareView: React.FC = () => {
               <img
                 src={sensorMacroImg}
                 alt="Macro photograph of interdigitated nickel-plated sensor traces at 1.2 mm spacing"
-                className="w-full h-52 object-cover"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-48 sm:h-52 object-cover"
                 referrerPolicy="no-referrer"
               />
               <div className="p-3.5 bg-white text-xs text-slate-600 flex-1">
@@ -213,11 +220,13 @@ export const HardwareView: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col">
+            <div className="md:col-span-2 lg:col-span-1 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col">
               <img
                 src={breadboardImg}
                 alt="ESP8266 NodeMCU, LM393 comparator module, and piezo buzzer wired on laboratory breadboard"
-                className="w-full h-52 object-cover"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-48 sm:h-52 object-cover"
                 referrerPolicy="no-referrer"
               />
               <div className="p-3.5 bg-white text-xs text-slate-600 flex-1">
@@ -270,7 +279,16 @@ export const HardwareView: React.FC = () => {
           </div>
         </div>
 
-        <LabBenchSensorSim />
+        <Suspense
+          fallback={
+            <div className="h-[320px] sm:h-[400px] rounded-xl border border-slate-800 bg-slate-900 flex flex-col items-center justify-center gap-2 text-slate-300">
+              <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs font-mono text-sky-300">Loading 3D Lab Bench Simulation...</span>
+            </div>
+          }
+        >
+          <LabBenchSensorSim />
+        </Suspense>
       </section>
 
       {/* 4. Built vs Planned Engineering Status */}

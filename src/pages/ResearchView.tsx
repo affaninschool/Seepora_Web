@@ -304,13 +304,15 @@ export const ResearchView: React.FC = () => {
       </section>
 
       {/* Main Content Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12 sm:space-y-16">
         {/* SECTION 1: Field Evidence & Interactive NRW Loss Impact Split */}
         <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-6 relative min-h-[280px] bg-slate-100">
+          <div className="lg:col-span-6 relative min-h-[240px] sm:min-h-[280px] bg-slate-100">
             <img
               src={infraImg}
               alt="Municipal water utility tunnel with potable water distribution pipelines and inspection engineers"
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
               referrerPolicy="no-referrer"
             />

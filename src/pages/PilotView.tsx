@@ -71,7 +71,7 @@ export const PilotView: React.FC = () => {
   const currentWeek = PILOT_WEEKS.find((w) => w.week === activeWeek) || PILOT_WEEKS[2];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-16">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-10 sm:space-y-14">
       {/* 1. Header & Lead */}
       <div className="max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">

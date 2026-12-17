@@ -330,7 +330,10 @@ export const HeroPipe3DScene: React.FC = () => {
       return;
     }
 
-    const pixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
+    const isCompactViewport = window.innerWidth < 1024;
+    const pixelRatio = isSoftwareGl
+      ? 1
+      : Math.min(window.devicePixelRatio || 1, isCompactViewport ? 1.5 : 2);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -385,7 +388,8 @@ export const HeroPipe3DScene: React.FC = () => {
     sunKey.target.position.set(0, 4, 0);
     scene.add(sunKey.target);
     sunKey.castShadow = !isSoftwareGl;
-    sunKey.shadow.mapSize.set(2048, 2048);
+    const shadowRes = isCompactViewport ? 1024 : 2048;
+    sunKey.shadow.mapSize.set(shadowRes, shadowRes);
     sunKey.shadow.camera.near = 2;
     sunKey.shadow.camera.far = 64;
     sunKey.shadow.camera.left = -15;
@@ -460,6 +464,15 @@ export const HeroPipe3DScene: React.FC = () => {
     const clock = new THREE.Clock();
     let frameId = 0;
     let hudSyncCounter = 0;
+    let isVisible = true;
+
+    const visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 }
+    );
+    visibilityObserver.observe(container);
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -484,6 +497,16 @@ export const HeroPipe3DScene: React.FC = () => {
 
     const tick = () => {
       if (isDisposed) return;
+
+      if (!isVisible || document.hidden) {
+        clock.getDelta();
+        if (isSoftwareGl) {
+          frameId = window.setTimeout(tick, 200);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+        return;
+      }
 
       const delta = Math.min(clock.getDelta(), 0.08);
       const elapsed = clock.elapsedTime;
@@ -697,6 +720,7 @@ export const HeroPipe3DScene: React.FC = () => {
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(resizeRafId);
       clearTimeout(frameId);
+      visibilityObserver.disconnect();
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
@@ -736,7 +760,7 @@ export const HeroPipe3DScene: React.FC = () => {
       className={
         isExpanded
           ? 'fixed inset-0 z-50 bg-slate-950 flex flex-col overflow-hidden'
-          : 'relative w-full h-[470px] sm:h-[540px] lg:h-[600px] rounded-2xl overflow-hidden border border-slate-300 bg-slate-950 shadow-xl'
+          : 'relative w-full h-[350px] sm:h-[460px] md:h-[500px] lg:h-[580px] rounded-2xl overflow-hidden border border-slate-300 bg-slate-950 shadow-xl'
       }
     >
       {/* Dedicated WebGL Mount Container */}

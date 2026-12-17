@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { PageTab } from '../types';
-import { HeroPipe3DScene } from '../components/HeroPipe3DScene';
-import infraImg from '../assets/images/pipeline_infrastructure_field_1791812680537.jpg';
 import sensorMacroImg from '../assets/images/lab_sensor_strip_macro_1791812691943.jpg';
+
+const HeroPipe3DScene = lazy(() =>
+  import('../components/HeroPipe3DScene').then((m) => ({ default: m.HeroPipe3DScene }))
+);
 import {
   ArrowRight,
   Activity,
@@ -46,7 +48,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenInstallApp
 }) => {
   return (
-    <div className="space-y-16 py-6 sm:py-10">
+    <div className="space-y-10 sm:space-y-14 lg:space-y-16 py-4 sm:py-8">
       {/* 0. Visible Status Line (Prompt Mandatory) */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-slate-900 text-slate-200 px-4 py-2.5 rounded-xl border border-slate-800 text-xs font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
@@ -147,7 +149,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {/* Right Column: Interactive Moving 3D Cartoon Pipe Scene */}
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <HeroPipe3DScene />
+            <Suspense
+              fallback={
+                <div className="w-full h-[350px] sm:h-[460px] md:h-[500px] lg:h-[580px] rounded-2xl border border-slate-300 bg-slate-950 flex flex-col items-center justify-center text-slate-300 gap-2">
+                  <div className="w-7 h-7 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
+                  <span className="text-xs font-mono text-cyan-300">Initializing 3D Digital Twin...</span>
+                </div>
+              }
+            >
+              <HeroPipe3DScene />
+            </Suspense>
           </div>
         </div>
       </section>
@@ -316,7 +327,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {/* Card 1: Interactive Lab */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between hover:border-blue-400 hover:shadow-md transition-all group">
             <div className="space-y-4">
@@ -374,7 +385,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {/* Card 3: Research & 7 Problems */}
-          <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between hover:border-blue-400 hover:shadow-md transition-all group">
+          <div className="md:col-span-2 lg:col-span-1 bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between hover:border-blue-400 hover:shadow-md transition-all group">
             <div className="space-y-4">
               <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
                 <AlertTriangle className="w-5 h-5" />
@@ -418,7 +429,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Preset 1: Pinhole Leak */}
             <button
               type="button"
@@ -465,7 +476,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={() => onLaunchLabPreset ? onLaunchLabPreset('RAIN') : onTabChange('lab')}
-              className="text-left p-5 rounded-xl bg-slate-50 hover:bg-amber-50/70 border border-slate-200 hover:border-amber-400 transition-all cursor-pointer flex flex-col justify-between space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+              className="md:col-span-2 lg:col-span-1 text-left p-5 rounded-xl bg-slate-50 hover:bg-amber-50/70 border border-slate-200 hover:border-amber-400 transition-all cursor-pointer flex flex-col justify-between space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono">
@@ -500,28 +511,28 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <p className="text-sm text-slate-300 leading-relaxed">
               In laboratory pipe loop experiments, fluid escaping through a 150 µm aperture under 2.5 bar pressure trickles circumferentially down to the strip. Resistance plummets from dry infinity (&gt;500 kΩ) to under 15 kΩ within 1.4 seconds of contact.
             </p>
-            <div className="grid grid-cols-3 gap-4 pt-2 border-t border-slate-800">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-2 border-t border-slate-800">
               <div>
-                <div className="text-2xl sm:text-3xl font-bold font-mono text-cyan-400 tabular-nums">
+                <div className="text-xl sm:text-3xl font-bold font-mono text-cyan-400 tabular-nums">
                   &gt;99%
                 </div>
-                <div className="text-xs text-slate-400 mt-0.5">
+                <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
                   Direct Contact Trigger
                 </div>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-bold font-mono text-cyan-400 tabular-nums">
+                <div className="text-xl sm:text-3xl font-bold font-mono text-cyan-400 tabular-nums">
                   1.4 s
                 </div>
-                <div className="text-xs text-slate-400 mt-0.5">
+                <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
                   Mean Wetting Latency
                 </div>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-bold font-mono text-cyan-400 tabular-nums">
+                <div className="text-xl sm:text-3xl font-bold font-mono text-cyan-400 tabular-nums">
                   0 dB
                 </div>
-                <div className="text-xs text-slate-400 mt-0.5">
+                <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
                   Acoustic Noise Vulnerability
                 </div>
               </div>
@@ -533,7 +544,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <img
                 src={sensorMacroImg}
                 alt="Close-up macro of flexible sensor strip adhered along pipe with water droplets"
-                className="w-full h-64 object-cover"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-56 sm:h-64 object-cover"
                 referrerPolicy="no-referrer"
               />
               <div className="p-3 bg-slate-800/90 text-[11px] text-slate-300 flex items-center justify-between">

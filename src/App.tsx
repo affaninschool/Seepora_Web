@@ -3,22 +3,52 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { PageTab } from './types';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
-import { TwoMinuteTourModal } from './components/TwoMinuteTourModal';
-import { InstallAppModal } from './components/InstallAppModal';
-import { SevaFirstBriefModal } from './components/SevaFirstBriefModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { HomeView } from './pages/HomeView';
-import { HardwareView } from './pages/HardwareView';
-import { CostView } from './pages/CostView';
-import { PilotView } from './pages/PilotView';
-import { HowItWorksView } from './pages/HowItWorksView';
-import { InteractiveLabView } from './pages/InteractiveLabView';
-import { ResearchView } from './pages/ResearchView';
-import { AboutView } from './pages/AboutView';
+
+// Route-level & modal code splitting for lightweight initial mobile/tablet load
+const HardwareView = lazy(() =>
+  import('./pages/HardwareView').then((m) => ({ default: m.HardwareView }))
+);
+const CostView = lazy(() =>
+  import('./pages/CostView').then((m) => ({ default: m.CostView }))
+);
+const PilotView = lazy(() =>
+  import('./pages/PilotView').then((m) => ({ default: m.PilotView }))
+);
+const HowItWorksView = lazy(() =>
+  import('./pages/HowItWorksView').then((m) => ({ default: m.HowItWorksView }))
+);
+const InteractiveLabView = lazy(() =>
+  import('./pages/InteractiveLabView').then((m) => ({ default: m.InteractiveLabView }))
+);
+const ResearchView = lazy(() =>
+  import('./pages/ResearchView').then((m) => ({ default: m.ResearchView }))
+);
+const AboutView = lazy(() =>
+  import('./pages/AboutView').then((m) => ({ default: m.AboutView }))
+);
+
+const TwoMinuteTourModal = lazy(() =>
+  import('./components/TwoMinuteTourModal').then((m) => ({ default: m.TwoMinuteTourModal }))
+);
+const InstallAppModal = lazy(() =>
+  import('./components/InstallAppModal').then((m) => ({ default: m.InstallAppModal }))
+);
+const SevaFirstBriefModal = lazy(() =>
+  import('./components/SevaFirstBriefModal').then((m) => ({ default: m.SevaFirstBriefModal }))
+);
+
+const TabContainerFallback: React.FC = () => (
+  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    <div className="h-8 w-56 rounded-lg bg-slate-200/80" />
+    <div className="h-44 w-full rounded-2xl bg-slate-100 border border-slate-200" />
+  </div>
+);
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<PageTab>('home');
@@ -86,19 +116,24 @@ export default function App() {
               onOpenInstallApp={() => setIsInstallAppOpen(true)}
             />
           )}
-          {activeTab === 'hardware' && <HardwareView />}
-          {activeTab === 'cost' && <CostView />}
-          {activeTab === 'pilot' && <PilotView />}
-          {activeTab === 'how-it-works' && <HowItWorksView />}
-          {activeTab === 'lab' && (
-            <InteractiveLabView
-              initialPreset={labPreset}
-              onClearInitialPreset={() => setLabPreset(null)}
-            />
-          )}
-          {activeTab === 'research' && <ResearchView />}
-          {(activeTab === 'about' || activeTab === 'team') && (
-            <AboutView onTabChange={handleTabChange} />
+
+          {activeTab !== 'home' && (
+            <Suspense fallback={<TabContainerFallback />}>
+              {activeTab === 'hardware' && <HardwareView />}
+              {activeTab === 'cost' && <CostView />}
+              {activeTab === 'pilot' && <PilotView />}
+              {activeTab === 'how-it-works' && <HowItWorksView />}
+              {activeTab === 'lab' && (
+                <InteractiveLabView
+                  initialPreset={labPreset}
+                  onClearInitialPreset={() => setLabPreset(null)}
+                />
+              )}
+              {activeTab === 'research' && <ResearchView />}
+              {(activeTab === 'about' || activeTab === 'team') && (
+                <AboutView onTabChange={handleTabChange} />
+              )}
+            </Suspense>
           )}
         </main>
 
@@ -110,22 +145,28 @@ export default function App() {
         />
       </div>
 
-      {/* Interactive Modals */}
-      <TwoMinuteTourModal
-        isOpen={isTourOpen}
-        onClose={() => setIsTourOpen(false)}
-        onNavigateTab={handleTabChange}
-      />
-
-      <InstallAppModal
-        isOpen={isInstallAppOpen}
-        onClose={() => setIsInstallAppOpen(false)}
-      />
-
-      <SevaFirstBriefModal
-        isOpen={isBriefOpen}
-        onClose={() => setIsBriefOpen(false)}
-      />
+      {/* Lazy-loaded Interactive Modals */}
+      <Suspense fallback={null}>
+        {isTourOpen && (
+          <TwoMinuteTourModal
+            isOpen={isTourOpen}
+            onClose={() => setIsTourOpen(false)}
+            onNavigateTab={handleTabChange}
+          />
+        )}
+        {isInstallAppOpen && (
+          <InstallAppModal
+            isOpen={isInstallAppOpen}
+            onClose={() => setIsInstallAppOpen(false)}
+          />
+        )}
+        {isBriefOpen && (
+          <SevaFirstBriefModal
+            isOpen={isBriefOpen}
+            onClose={() => setIsBriefOpen(false)}
+          />
+        )}
+      </Suspense>
 
       <OfflineIndicator />
     </div>
